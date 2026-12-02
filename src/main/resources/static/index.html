@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DevSync — FCSIT Events & Announcements</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+            rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app-shell">
+    <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <!-- Collapsible Side Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+        <div class="sidebar-top">
+            <div class="sidebar-header">
+                <div class="brand-row">
+                    <svg
+                            class="brand-logo-svg"
+                            viewBox="0 0 64 58"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                            aria-hidden="true"
+                    >
+                        <!-- Upper-left blue link -->
+                        <path
+                                d="M46 6H22L6 22L22 38L34 26L22 14H46C49.3 14 52 16.7 52 20V22H60V20C60 12.3 53.7 6 46 6Z"
+                                fill="#2563EB"
+                        />
+                        <!-- Lower-right blue link -->
+                        <path
+                                d="M18 52H42L58 36L42 20L30 32L42 44H18C14.7 44 12 41.3 12 38V36H4V38C4 45.7 10.3 52 18 52Z"
+                                fill="#3B82F6"
+                        />
+                    </svg>
+                    <span class="brand-wordmark">DevSync</span>
+                </div>
+                <button
+                        id="sidebarToggleBtn"
+                        class="sidebar-toggle-btn"
+                        type="button"
+                        title="Hide or unhide side navigation"
+                        aria-label="Toggle side navigation"
+                >
+                    ◀
+                </button>
+            </div>
+
+            <p class="brand-meta mono">FCSIT · UNIVERSITI MALAYA</p>
+
+            <nav class="nav-group" id="sidebarNav"></nav>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-info">
+                <p class="tagline">One campus.<br />All in sync.</p>
+                <button id="sidebarHelpBtn" class="help-trigger-btn mono" type="button">
+                    HELPDESK &amp; SUPPORT →
+                </button>
+            </div>
+
+            <button id="sidebarThemeBtn" class="sidebar-action-btn" type="button" title="Switch Light or Dark Mode">
+                <span id="sidebarThemeIcon" aria-hidden="true">☾</span>
+                <span id="sidebarThemeLabel" class="sidebar-action-label">Dark Mode</span>
+            </button>
+
+            <button id="sidebarLogoutBtn" class="sidebar-logout-btn" type="button" style="display:none;">
+                <span>⎋</span>
+                <span class="sidebar-logout-label">Log out &amp; Home</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="main-column">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button
+                        id="mobileMenuBtn"
+                        class="mobile-menu-btn mono"
+                        type="button"
+                        aria-label="Open side menu"
+                >
+                    ☰ Menu
+                </button>
+
+                <label class="search-box">
+                    <span class="search-icon" aria-hidden="true">⌕</span>
+                    <input
+                            id="searchInput"
+                            type="search"
+                            placeholder="Search events, societies, keywords..."
+                            aria-label="Search events, societies, keywords"
+                    />
+                    <span class="kbd-hint mono">⌘ K</span>
+                </label>
+            </div>
+
+            <div class="topbar-right">
+                <button
+                        id="topbarThemeBtn"
+                        class="theme-toggle-btn mono"
+                        type="button"
+                        title="Toggle Light / Dark Mode"
+                >
+                    <span id="topbarThemeIcon" aria-hidden="true">☾</span>
+                    <span id="topbarThemeText">Dark</span>
+                </button>
+
+                <div id="sessionArea" class="workspace-badge">
+                    <div class="ws-title">FCSIT community</div>
+                    <div class="ws-sub">University login required</div>
+                </div>
+            </div>
+        </header>
+
+        <main id="appContent" class="content-area"></main>
+    </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
