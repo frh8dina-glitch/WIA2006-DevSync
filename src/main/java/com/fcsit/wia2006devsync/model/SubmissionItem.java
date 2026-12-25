@@ -1,13 +1,33 @@
 package com.fcsit.wia2006devsync.model;
 
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "submissions")
 public class SubmissionItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     private String title;
     private String organizer;
     private String category;
     private String dateTime;
     private String venue;
+
+    @Column(length = 2000)
     private String description;
+
     private String status;
+
+    @Column(length = 1000)
+    private String adminNote;
+
+    private Long submittedAt;
+    private Long needsEditMarkedAt;
+    private LocalDateTime createdAt;
 
     public SubmissionItem() {}
 
@@ -19,8 +39,25 @@ public class SubmissionItem {
         this.venue = venue;
         this.description = description;
         this.status = status;
+        this.createdAt = LocalDateTime.now();
+        this.submittedAt = System.currentTimeMillis();
+        if ("Needs Edit".equalsIgnoreCase(status)) {
+            this.needsEditMarkedAt = this.submittedAt;
+        }
     }
 
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+        if (this.submittedAt == null) {
+            this.submittedAt = System.currentTimeMillis();
+        }
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getOrganizer() { return organizer; }
@@ -35,4 +72,12 @@ public class SubmissionItem {
     public void setDescription(String description) { this.description = description; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getAdminNote() { return adminNote; }
+    public void setAdminNote(String adminNote) { this.adminNote = adminNote; }
+    public Long getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(Long submittedAt) { this.submittedAt = submittedAt; }
+    public Long getNeedsEditMarkedAt() { return needsEditMarkedAt; }
+    public void setNeedsEditMarkedAt(Long needsEditMarkedAt) { this.needsEditMarkedAt = needsEditMarkedAt; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

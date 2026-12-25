@@ -31,3 +31,5 @@ build/
 
 ### VS Code ###
 .vscode/
+/data/devsyncdb.mv.db
+/data/

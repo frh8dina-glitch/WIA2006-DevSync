@@ -638,11 +638,12 @@ function renderHomeView() {
         if (updatedPwInput) updatedPwInput.value = currentVal;
     });
 
-    document.getElementById("universityLoginForm").addEventListener("submit", (e) => {
+    document.getElementById("universityLoginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const email = document.getElementById("uniEmail").value.trim();
         const password = document.getElementById("uniPassword").value;
         const errorEl = document.getElementById("loginError");
+        errorEl.textContent = "";
 
         if (!isUniversityEmail(email)) {
             errorEl.textContent = "Please use a valid university email address ending in .edu.my.";
@@ -653,11 +654,35 @@ function renderHomeView() {
             return;
         }
 
-        saveSession({
-            email,
-            role: state.loginRole,
-            name: formatNameFromEmail(email)
-        });
+        if (state.loginRole === "admin") {
+            try {
+                const res = await fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: email, password })
+                });
+                if (!res.ok) {
+                    errorEl.textContent = "Invalid admin email or password.";
+                    return;
+                }
+                const authData = await res.json();
+                saveSession({
+                    email: authData.username,
+                    role: "admin",
+                    name: authData.fullName,
+                    token: authData.token
+                });
+            } catch {
+                errorEl.textContent = "Unable to reach authentication server.";
+                return;
+            }
+        } else {
+            saveSession({
+                email,
+                role: "student",
+                name: formatNameFromEmail(email)
+            });
+        }
 
         state.showPassword = false;
         state.view = state.loginRole === "admin" ? "admin" : "calendar";
@@ -2098,10 +2123,24 @@ window.addEventListener("resize", () => {
     applySidebarState();
 });
 
+let searchTimer = null;
 searchInput.addEventListener("input", (e) => {
     state.search = e.target.value;
-    if (state.view === "details") state.view = "calendar";
-    render();
+    if (state.view === "details" || (state.user && state.view === "admin")) {
+        state.view = "calendar";
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        try {
+            const q = state.search.trim();
+            const url = q ? `/api/events?search=${encodeURIComponent(q)}` : "/api/events";
+            const res = await fetch(url);
+            if (res.ok) eventsData = await res.json();
+        } catch {
+            // Falls back to local filtering if offline
+        }
+        render();
+    }, 180);
 });
 
 document.addEventListener("keydown", (e) => {
