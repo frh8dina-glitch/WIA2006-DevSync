@@ -1,6 +1,5 @@
 let eventsData = [];
 let submissionsQueue = [];
-
 const SESSION_KEY = "devsync_session_v1";
 const SIDEBAR_KEY = "devsync_sidebar_collapsed_v1";
 const THEME_KEY = "devsync_theme_v1";
@@ -34,11 +33,11 @@ function loadSavedTheme() {
 }
 
 const savedSession = loadSavedSession();
-
 const state = {
     user: savedSession,
     theme: loadSavedTheme(),
     loginRole: "student",
+    authMode: "login",
     showPassword: false,
     sidebarCollapsed: loadSidebarCollapsed(),
     view: savedSession
@@ -88,7 +87,6 @@ const topbarThemeText = document.getElementById("topbarThemeText");
 const mobileMenuBtn = document.getElementById("mobileMenuBtn");
 const drawerBackdrop = document.getElementById("drawerBackdrop");
 const sessionArea = document.getElementById("sessionArea");
-
 const RED_DANGER_BTN_STYLE =
     "background:#dc2626; color:#ffffff; border-color:#dc2626;";
 
@@ -248,22 +246,38 @@ function reindexSubmissions() {
 }
 
 async function loadInitialData() {
-    const [evRes, subRes] = await Promise.all([
-        fetch("/api/events"),
-        fetch("/api/submissions")
-    ]);
-    eventsData = await evRes.json();
-    const rawSubs = await subRes.json();
-    submissionsQueue = rawSubs.map((item, idx) => ({
-        ...item,
-        submittedAt: item.submittedAt || Date.now(),
-        needsEditMarkedAt:
-            item.status === "Needs Edit"
-                ? (item.needsEditMarkedAt || item.needsEditAt || item.submittedAt || Date.now())
-                : (item.needsEditMarkedAt || null),
-        adminNote: item.adminNote || item.reason || "",
-        index: idx
-    }));
+    try {
+        const [evRes, subRes] = await Promise.all([
+            fetch("/api/events"),
+            fetch("/api/submissions")
+        ]);
+
+        if (evRes.ok) {
+            const evJson = await evRes.json();
+            eventsData = Array.isArray(evJson) ? evJson : [];
+        } else {
+            eventsData = [];
+        }
+
+        if (subRes.ok) {
+            const rawSubs = await subRes.json();
+            submissionsQueue = (Array.isArray(rawSubs) ? rawSubs : []).map((item, idx) => ({
+                ...item,
+                submittedAt: item.submittedAt || Date.now(),
+                needsEditMarkedAt:
+                    item.status === "Needs Edit"
+                        ? (item.needsEditMarkedAt || item.needsEditAt || item.submittedAt || Date.now())
+                        : (item.needsEditMarkedAt || null),
+                adminNote: item.adminNote || item.reason || "",
+                index: idx
+            }));
+        } else {
+            submissionsQueue = [];
+        }
+    } catch {
+        eventsData = [];
+        submissionsQueue = [];
+    }
     render();
 }
 
@@ -377,7 +391,6 @@ function getFilteredEvents() {
             ev.organizer.toLowerCase().includes(q) ||
             ev.venue.toLowerCase().includes(q) ||
             ev.description.toLowerCase().includes(q);
-
         if (state.view === "reminders") {
             return Boolean(state.reminders[ev.id]) && matchesSearch;
         }
@@ -402,7 +415,6 @@ function navBtnHTML(view, icon, label, titleText) {
 
 function renderNavigation() {
     sidebarLogoutBtn.style.display = state.user ? "flex" : "none";
-
     if (!state.user) {
         sidebarNav.innerHTML = `
       ${navBtnHTML("home", "⌂", "Homepage & Login", "Homepage & Login")}
@@ -427,7 +439,6 @@ function renderNavigation() {
       ${navBtnHTML("helpdesk", "?", "Helpdesk", "Helpdesk & Support")}
     `;
     }
-
     sidebarNav.querySelectorAll("[data-view]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const targetView = btn.dataset.view;
@@ -453,7 +464,6 @@ function renderSessionTopbar() {
     `;
         return;
     }
-
     const isAdmin = state.user.role === "admin";
     sessionArea.innerHTML = `
     <div style="display:flex; align-items:center; gap:0.55rem;">
@@ -464,7 +474,6 @@ function renderSessionTopbar() {
       <button class="logout-btn" id="topbarLogoutBtn" type="button">Log out</button>
     </div>
   `;
-
     document.getElementById("topbarLogoutBtn")?.addEventListener("click", logout);
 }
 
@@ -514,73 +523,121 @@ function devSyncBrandBadgeHTML() {
 }
 
 function renderHomeView() {
-    const defaultEmail =
-        state.loginRole === "admin" ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my";
+<<<<<<< HEAD
+    const isRegister = state.authMode === "register";
+    const isAdminRole = state.loginRole === "admin";
+    const defaultEmail = isRegister
+        ? ""
+        : (isAdminRole ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my");
+    const defaultPassword = isRegister ? "" : "DevSync2026!";
 
+=======
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
     appContent.innerHTML = `
     <section class="home-hero">
       ${devSyncBrandBadgeHTML()}
       <h1>One campus. All in sync.</h1>
       <p>
-        Sign in with your university email and password using the dedicated Student or Admin portal.
+        Sign in or create an account with your university email and password using the dedicated Student or Admin portal.
         Students browse approved campus events, track their submissions, and propose society events,
         while admins review, approve, and publish submissions.
       </p>
     </section>
-
     <div class="home-grid">
       <div class="card">
         <span class="event-kicker mono">UNIVERSITY SINGLE SIGN-ON</span>
+<<<<<<< HEAD
+        <h2 class="feed-title" style="margin-top:0.2rem;">
+          ${isRegister ? "Create a DevSync Account" : "Sign in to DevSync"}
+        </h2>
+        <p class="feed-sub" style="margin-bottom:1rem;">
+          ${
+        isRegister
+            ? `Register a new ${isAdminRole ? "Admin" : "Student"} account with your university email.`
+            : "Choose whether you are logging in as a Student or an Admin."
+    }
+        </p>
+
+=======
         <h2 class="feed-title" style="margin-top:0.2rem;">Sign in to DevSync</h2>
         <p class="feed-sub" style="margin-bottom:1rem;">Choose whether you are logging in as a Student or an Admin.</p>
-
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
         <div class="role-switch" role="tablist" aria-label="Account role">
           <button
             type="button"
-            class="role-tab ${state.loginRole === "student" ? "active-student" : ""}"
+            class="role-tab ${!isAdminRole ? "active-student" : ""}"
             data-role-tab="student"
           >
-            Student Login
+            ${isRegister ? "Student Account" : "Student Login"}
           </button>
           <button
             type="button"
-            class="role-tab ${state.loginRole === "admin" ? "active-admin" : ""}"
+            class="role-tab ${isAdminRole ? "active-admin" : ""}"
             data-role-tab="admin"
           >
-            Admin Login
+            ${isRegister ? "Admin Account" : "Admin Login"}
           </button>
         </div>
-
         <div class="demo-hint mono">
           ${
-        state.loginRole === "admin"
+        isAdminRole
             ? "ADMIN ACCESS: Approves/edits/denies submissions & publishes approved events to the live calendar."
             : "STUDENT ACCESS: Views Student Calendar, My submissions tracker, reminders & submits society events."
     }
         </div>
+<<<<<<< HEAD
 
         <form id="universityLoginForm">
+          ${
+        isRegister
+            ? `<div class="form-group">
+                    <label for="uniFullName">Full Name *</label>
+                    <input
+                      id="uniFullName"
+                      class="form-control"
+                      type="text"
+                      placeholder="${isAdminRole ? "e.g., Dr. Ahmad (FCSIT Admin)" : "e.g., Aisyah Sofea"}"
+                      required
+                    />
+                  </div>`
+            : ""
+    }
+
+=======
+        <form id="universityLoginForm" autocomplete="off">
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
           <div class="form-group">
             <label for="uniEmail">University Email *</label>
             <input
               id="uniEmail"
               class="form-control"
               type="email"
+<<<<<<< HEAD
               value="${defaultEmail}"
+              placeholder="${isAdminRole ? "name@um.edu.my" : "matricnumber@siswa.um.edu.my"}"
+=======
+              value=""
               placeholder="name@siswa.um.edu.my"
+              autocomplete="username"
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
               required
             />
           </div>
-
           <div class="form-group">
-            <label for="uniPassword">Password *</label>
+            <label for="uniPassword">${isRegister ? "Choose Password (min. 6 characters) *" : "Password *"}</label>
             <div class="password-wrap">
               <input
                 id="uniPassword"
                 class="form-control"
                 type="${state.showPassword ? "text" : "password"}"
-                value="DevSync2026!"
+<<<<<<< HEAD
+                value="${defaultPassword}"
+                placeholder="${isRegister ? "Create a password" : "Enter your password"}"
+=======
+                value=""
                 placeholder="Enter your password"
+                autocomplete="current-password"
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
                 required
               />
               <button
@@ -594,25 +651,39 @@ function renderHomeView() {
               </button>
             </div>
           </div>
-
           <button class="btn-primary" style="width:100%;" type="submit">
-            Continue as ${state.loginRole === "admin" ? "Admin" : "Student"} →
+            ${
+        isRegister
+            ? `Create ${isAdminRole ? "Admin" : "Student"} Account →`
+            : `Continue as ${isAdminRole ? "Admin" : "Student"} →`
+    }
           </button>
           <p id="loginError" class="error-text"></p>
+
+          <div style="margin-top:0.85rem; text-align:center; font-size:0.86rem;">
+            <span class="feed-sub">
+              ${isRegister ? "Already have an account?" : "First time using DevSync?"}
+            </span>
+            <button
+              id="toggleAuthModeBtn"
+              type="button"
+              class="clear-link"
+              style="margin-left:0.35rem; font-weight:700; color:var(--electric);"
+            >
+              ${isRegister ? "Sign in instead" : "Create an account"}
+            </button>
+          </div>
         </form>
       </div>
-
       <div class="card">
         <span class="event-kicker mono">ROLE SEPARATION</span>
         <h2 class="feed-title" style="margin-top:0.2rem;">Separate Student &amp; Admin Pages</h2>
         <p class="feed-sub" style="margin-bottom:1rem;">Each role lands on its own tailored workspace after sign-in.</p>
-
         <div class="meta-block">
           <div class="meta-label mono">STUDENT PAGE</div>
           <div><strong>Calendar, My Submissions, Reminders &amp; Event Submission</strong></div>
           <div class="feed-sub">Students track approval/edit/deny reasons on My submissions, edit Needs Edit submissions within 3 days of the admin label, and add approved events to Google Calendar.</div>
         </div>
-
         <div class="meta-block" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
           <div class="meta-label mono">ADMIN PAGE</div>
           <div><strong>Review Queue, Activity Inspector &amp; Calendar Publishing</strong></div>
@@ -621,29 +692,57 @@ function renderHomeView() {
       </div>
     </div>
   `;
-
     appContent.querySelectorAll("[data-role-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.loginRole = btn.dataset.roleTab;
+            state.showPassword = false;
             renderHomeView();
+            const emailInput = document.getElementById("uniEmail");
+            const pwInput = document.getElementById("uniPassword");
+            const errorEl = document.getElementById("loginError");
+            if (emailInput) emailInput.value = "";
+            if (pwInput) pwInput.value = "";
+            if (errorEl) errorEl.textContent = "";
         });
+    });
+<<<<<<< HEAD
+
+    document.getElementById("toggleAuthModeBtn").addEventListener("click", () => {
+        state.authMode = state.authMode === "register" ? "login" : "register";
+        state.showPassword = false;
+        renderHomeView();
     });
 
     document.getElementById("togglePasswordEye").addEventListener("click", () => {
-        const pwInput = document.getElementById("uniPassword");
-        const currentVal = pwInput ? pwInput.value : "DevSync2026!";
+        const emailVal = document.getElementById("uniEmail")?.value || "";
+        const pwVal = document.getElementById("uniPassword")?.value || "";
+        const nameVal = document.getElementById("uniFullName")?.value || "";
         state.showPassword = !state.showPassword;
         renderHomeView();
+        if (document.getElementById("uniEmail")) document.getElementById("uniEmail").value = emailVal;
+        if (document.getElementById("uniPassword")) document.getElementById("uniPassword").value = pwVal;
+        if (document.getElementById("uniFullName")) document.getElementById("uniFullName").value = nameVal;
+=======
+    document.getElementById("togglePasswordEye").addEventListener("click", () => {
+        const emailInput = document.getElementById("uniEmail");
+        const pwInput = document.getElementById("uniPassword");
+        const currentEmail = emailInput ? emailInput.value : "";
+        const currentPw = pwInput ? pwInput.value : "";
+        state.showPassword = !state.showPassword;
+        renderHomeView();
+        const updatedEmailInput = document.getElementById("uniEmail");
         const updatedPwInput = document.getElementById("uniPassword");
-        if (updatedPwInput) updatedPwInput.value = currentVal;
+        if (updatedEmailInput) updatedEmailInput.value = currentEmail;
+        if (updatedPwInput) updatedPwInput.value = currentPw;
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
     });
-
-    document.getElementById("universityLoginForm").addEventListener("submit", (e) => {
+    document.getElementById("universityLoginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const email = document.getElementById("uniEmail").value.trim();
         const password = document.getElementById("uniPassword").value;
+        const fullName = document.getElementById("uniFullName")?.value.trim() || "";
         const errorEl = document.getElementById("loginError");
-
+        errorEl.textContent = "";
         if (!isUniversityEmail(email)) {
             errorEl.textContent = "Please use a valid university email address ending in .edu.my.";
             return;
@@ -652,16 +751,75 @@ function renderHomeView() {
             errorEl.textContent = "Password must be at least 6 characters.";
             return;
         }
+<<<<<<< HEAD
 
-        saveSession({
-            email,
-            role: state.loginRole,
-            name: formatNameFromEmail(email)
-        });
+        const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+        const bodyPayload =
+            state.authMode === "register"
+                ? { username: email, password, fullName, role: state.loginRole }
+                : { username: email, password, role: state.loginRole };
 
+        try {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(bodyPayload)
+            });
+
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                if (state.authMode === "register") {
+                    errorEl.textContent = data.error || "Could not create account.";
+                } else {
+                    errorEl.textContent =
+                        state.loginRole === "admin"
+                            ? "Invalid admin email or password"
+                            : "Invalid student email or password";
+=======
+        if (state.loginRole === "admin") {
+            try {
+                const res = await fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: email, password })
+                });
+                if (!res.ok) {
+                    errorEl.textContent = "Invalid admin email or password.";
+                    return;
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
+                }
+                return;
+            }
+<<<<<<< HEAD
+
+            const actualRole = (data.role || state.loginRole).toLowerCase();
+            saveSession({
+                email: data.username,
+                role: actualRole,
+                name: data.fullName || formatNameFromEmail(data.username),
+                token: data.token
+            });
+
+            state.authMode = "login";
+            state.showPassword = false;
+            state.view = actualRole === "admin" ? "admin" : "calendar";
+            render();
+        } catch {
+            errorEl.textContent = "Unable to reach authentication server.";
+        }
+=======
+        } else {
+            saveSession({
+                email,
+                role: "student",
+                name: formatNameFromEmail(email)
+            });
+        }
         state.showPassword = false;
         state.view = state.loginRole === "admin" ? "admin" : "calendar";
         render();
+>>>>>>> d311469 (fix(frontend): clear login inputs on load/tab switch and guard initial render)
     });
 }
 
@@ -683,7 +841,6 @@ function renderHelpdeskView() {
     `
         )
         .join("");
-
     appContent.innerHTML = `
     <p class="breadcrumb mono">SUPPORT / DEVSYNC HELPDESK</p>
     <div class="page-header-row">
@@ -692,13 +849,11 @@ function renderHelpdeskView() {
         <p class="page-subtitle">Quick fixes for common issues or log a ticket if something breaks on the site.</p>
       </div>
     </div>
-
     <div class="workspace-grid">
       <div class="card">
         <span class="event-kicker mono">LOG A TROUBLE TICKET</span>
         <h2 class="feed-title" style="margin-top:0.2rem;">Something went wrong?</h2>
         <p class="feed-sub" style="margin-bottom:1rem;">Report UI glitches, login issues, or calendar/approval errors.</p>
-
         <form id="helpdeskForm">
           <div class="form-group">
             <label for="tktSubject">Issue summary *</label>
@@ -730,12 +885,10 @@ function renderHelpdeskView() {
           <p id="tktFeedback" class="feed-sub" style="color:var(--electric); font-weight:600; margin-top:0.6rem;"></p>
         </form>
       </div>
-
       <div>
         <div class="card" style="margin-bottom:1.35rem;">
           <span class="event-kicker mono">QUICK SELF-HELP</span>
           <h2 class="feed-title" style="margin-top:0.2rem;">Common Troubleshooting</h2>
-
           <div class="faq-item">
             <div class="faq-q">Page looks unstyled or old after editing CSS/JS</div>
             <div class="feed-sub">Rebuild the project in IntelliJ, restart the server, and press <strong>Ctrl + Shift + R</strong> to clear browser cache.</div>
@@ -749,7 +902,6 @@ function renderHelpdeskView() {
             <div class="feed-sub">In-memory Spring Boot storage resets when the backend restarts until a database is connected.</div>
           </div>
         </div>
-
         <div class="card">
           <span class="event-kicker mono">ACTIVE TICKET LOG</span>
           <h2 class="feed-title" style="margin-top:0.2rem; margin-bottom:0.85rem;">Logged Tickets</h2>
@@ -758,14 +910,12 @@ function renderHelpdeskView() {
       </div>
     </div>
   `;
-
     document.getElementById("helpdeskForm").addEventListener("submit", (e) => {
         e.preventDefault();
         const subject = document.getElementById("tktSubject").value.trim();
         const area = document.getElementById("tktArea").value;
         const severity = document.getElementById("tktSeverity").value;
         const notes = document.getElementById("tktNotes").value.trim();
-
         state.tickets.unshift({
             id: `TKT-${100 + state.tickets.length + 1}`,
             subject,
@@ -774,7 +924,6 @@ function renderHelpdeskView() {
             status: "Open",
             notes
         });
-
         renderHelpdeskView();
         document.getElementById("tktFeedback").textContent =
             "Ticket logged! You can see it in the ticket list on the right.";
@@ -793,7 +942,6 @@ function renderCalendarGridHTML() {
     for (let n = 1; n <= 3; n++) {
         cells.push({ day: n, dateStr: null, outside: true });
     }
-
     const dayCellsHtml = cells
         .map((c) => {
             if (c.outside) {
@@ -814,7 +962,6 @@ function renderCalendarGridHTML() {
                         `<span class="mini-dot ${e.category === "UM academic" ? "academic" : "event"}"></span>`
                 )
                 .join("");
-
             return `
         <div class="cal-day ${isSelected ? "selected" : ""}" data-date="${c.dateStr}">
           <span class="cal-day-num">${c.day}</span>
@@ -824,7 +971,6 @@ function renderCalendarGridHTML() {
       `;
         })
         .join("");
-
     return `
     <div class="card">
       <div class="cal-header">
@@ -850,15 +996,12 @@ function renderCalendarGridHTML() {
 }
 
 function renderCalendarView() {
-    if (!eventsData.length) return;
     const isStudent = state.user?.role === "student";
     const feedItems = getFilteredEvents();
-
     const featured =
-        eventsData.find((e) => e.id === state.selectedEventId) || eventsData[0];
-    const featuredSub = getSubmissionMatchForEvent(featured.title);
+        eventsData.find((e) => e.id === state.selectedEventId) || eventsData[0] || null;
+    const featuredSub = featured ? getSubmissionMatchForEvent(featured.title) : null;
     const featuredDenied = featuredSub?.status === "Denied";
-
     const feedHtml = feedItems.length
         ? feedItems
             .map((item) => {
@@ -876,6 +1019,20 @@ function renderCalendarView() {
             .join("")
         : `<p class="feed-sub">No matching announcements for this filter.</p>`;
 
+    const featuredStripHtml = featured
+        ? `
+    <div class="featured-strip">
+      <div class="featured-left">
+        <div class="featured-date mono">${featured.displayDate}</div>
+        <div>
+          <h3 class="featured-title" style="${featuredDenied ? "color:#dc2626;" : ""}">${featuredDenied ? `[DENIED] ${featured.title}` : featured.title}</h3>
+          <p class="featured-meta">${featuredDenied ? "Denied by admin · Not active" : `${featured.time} · ${featured.venue}, FCSIT · ${featured.organizer}`}</p>
+        </div>
+      </div>
+      <button class="btn-primary" data-open-event="${featured.id}" type="button">View event →</button>
+    </div>`
+        : "";
+
     appContent.innerHTML = `
     <p class="breadcrumb mono">${isStudent ? "STUDENT PAGE" : "ADMIN VIEW"} / CALENDAR &amp; ANNOUNCEMENTS</p>
     <div class="page-header-row">
@@ -892,7 +1049,6 @@ function renderCalendarView() {
             : `<button class="btn-primary" id="goAdminBtn" type="button">Open Admin Approval Queue →</button>`
     }
     </div>
-
     <div class="filter-strip">
       <div class="filter-left">
         <button class="pill-btn ${state.quickFilter === "All events" ? "active" : ""}" data-quick="All events" type="button">All events</button>
@@ -910,7 +1066,6 @@ function renderCalendarView() {
       </div>
       <button class="clear-link" id="clearFiltersBtn" type="button">Clear filters</button>
     </div>
-
     <div class="calendar-feed-grid">
       ${renderCalendarGridHTML()}
       <div class="card" id="announcementsSection">
@@ -925,21 +1080,9 @@ function renderCalendarView() {
         ${feedHtml}
       </div>
     </div>
-
-    <div class="featured-strip">
-      <div class="featured-left">
-        <div class="featured-date mono">${featured.displayDate}</div>
-        <div>
-          <h3 class="featured-title" style="${featuredDenied ? "color:#dc2626;" : ""}">${featuredDenied ? `[DENIED] ${featured.title}` : featured.title}</h3>
-          <p class="featured-meta">${featuredDenied ? "Denied by admin · Not active" : `${featured.time} · ${featured.venue}, FCSIT · ${featured.organizer}`}</p>
-        </div>
-      </div>
-      <button class="btn-primary" data-open-event="${featured.id}" type="button">View event →</button>
-    </div>
-
+    ${featuredStripHtml}
     <p class="footnote mono">All times MYT (UTC+8) · Illustrative events and academic dates; verify against the official UM calendar.</p>
   `;
-
     bindCalendarEvents();
 }
 
@@ -958,7 +1101,6 @@ function renderRemindersView() {
             )
             .join("")
         : `<p class="feed-sub">No reminders enabled yet. Open any event to toggle "Remind me".</p>`;
-
     appContent.innerHTML = `
     <p class="breadcrumb mono">STUDENT PAGE / MY REMINDERS</p>
     <div class="page-header-row">
@@ -969,7 +1111,6 @@ function renderRemindersView() {
     </div>
     <div class="card">${listHtml}</div>
   `;
-
     appContent.querySelectorAll("[data-open-event]").forEach((el) => {
         el.addEventListener("click", () => openEventDetails(el.dataset.openEvent));
     });
@@ -978,12 +1119,16 @@ function renderRemindersView() {
 function renderEventDetailsView() {
     const ev =
         eventsData.find((e) => e.id === state.selectedEventId) || eventsData[0];
+    if (!ev) {
+        state.view = "calendar";
+        renderCalendarView();
+        return;
+    }
     const isReminded = Boolean(state.reminders[ev.id]);
     const matchedSub = getSubmissionMatchForEvent(ev.title);
     const isDenied = matchedSub?.status === "Denied";
     const allowGoogleCal = canAddEventToGoogleCalendar(ev);
-
-    const agendaHtml = ev.agenda
+    const agendaHtml = (ev.agenda || [])
         .map(
             (row) => `
       <div class="agenda-row">
@@ -993,13 +1138,11 @@ function renderEventDetailsView() {
     `
         )
         .join("");
-
     appContent.innerHTML = `
     <button class="back-link" id="backToCalBtn" type="button">← Back to calendar</button>
     <p class="event-kicker mono">EVENT / FCSIT COMMUNITY</p>
     <h1 class="page-title" style="${isDenied ? "color:#dc2626;" : ""}">${isDenied ? `[DENIED] ${ev.title}` : ev.title}</h1>
     <p class="page-subtitle">${isDenied ? `This event submission was marked as DENIED by admin${matchedSub.adminNote ? ` (${matchedSub.adminNote})` : ""}.` : ev.tagline}</p>
-
     <div class="hero-banner">
       <div>
         <span class="brand-meta mono" style="margin:0;">DEVSYNC / 2026</span>
@@ -1008,7 +1151,6 @@ function renderEventDetailsView() {
       </div>
       <div class="date-badge-big mono">${ev.badgeDay}<br />${ev.badgeMonth}</div>
     </div>
-
     <div class="details-grid">
       <div class="card">
         <h2 class="feed-title" style="margin-bottom:0.6rem;">About this event</h2>
@@ -1016,7 +1158,6 @@ function renderEventDetailsView() {
         <p class="meta-label mono">THE DAY AT A GLANCE</p>
         ${agendaHtml}
       </div>
-
       <div class="card">
         <div class="meta-block">
           <div class="meta-label mono">DATE &amp; TIME</div>
@@ -1033,7 +1174,6 @@ function renderEventDetailsView() {
           <div><strong>${ev.organizer}</strong></div>
           <div class="feed-sub">${ev.organizerSub}</div>
         </div>
-
         <div class="toggle-row">
           <div>
             <div><strong>Remind me</strong></div>
@@ -1044,7 +1184,6 @@ function renderEventDetailsView() {
             <span class="slider"></span>
           </label>
         </div>
-
         ${
         allowGoogleCal
             ? `<a class="btn-primary" style="width:100%;" href="${buildGoogleCalendarLink(ev)}" target="_blank" rel="noopener">
@@ -1060,18 +1199,15 @@ function renderEventDetailsView() {
     }
       </div>
     </div>
-
     <div class="upcoming-strip">
       <div><strong class="mono" style="color:var(--amber-text); margin-right:0.6rem;">UPCOMING</strong> Save the date. Keep your schedule in sync.</div>
       <div class="mono" style="color:var(--amber-text); font-size:0.75rem;">Category: ${ev.categoryLabel}</div>
     </div>
   `;
-
     document.getElementById("backToCalBtn").addEventListener("click", () => {
         state.view = "calendar";
         render();
     });
-
     document.getElementById("reminderToggle").addEventListener("change", (e) => {
         state.reminders[ev.id] = e.target.checked;
     });
@@ -1108,11 +1244,9 @@ function formatSubmissionDateTime(isoDate, startTime, endTime) {
     const endDateObj = new Date(
         Date.UTC(y, m - 1, d + (isNextDay ? 1 : 0))
     );
-
     const startFormatted = formatAmPm(startTime);
     const endFormatted = formatAmPm(endTime);
     const startLabel = `${formatShortUtcDate(startDateObj)} · ${startFormatted}`;
-
     if (isNextDay) {
         return `${startLabel} – ${formatShortUtcDate(endDateObj)} · ${endFormatted} MYT (+1 day)`;
     }
@@ -1139,11 +1273,9 @@ function renderMiniCalendarHTML(selectedIso, year, monthIndex) {
     const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
     const mm = String(monthIndex + 1).padStart(2, "0");
     const buttons = [];
-
     for (let i = 0; i < leadingBlanks; i++) {
         buttons.push(`<button type="button" class="mini-cal-day" disabled aria-hidden="true"></button>`);
     }
-
     for (let d = 1; d <= daysInMonth; d++) {
         const dd = String(d).padStart(2, "0");
         const iso = `${year}-${mm}-${dd}`;
@@ -1152,7 +1284,6 @@ function renderMiniCalendarHTML(selectedIso, year, monthIndex) {
             `<button type="button" class="mini-cal-day ${isSelected ? "selected" : ""}" data-pick-date="${iso}">${d}</button>`
         );
     }
-
     return `
     <div class="mini-cal-box">
       <div class="mini-cal-header">
@@ -1171,7 +1302,6 @@ function renderMiniCalendarHTML(selectedIso, year, monthIndex) {
 function renderTimeScrollPanelHTML(startTime, endTime) {
     const slots = buildTimeSlots();
     const isNextDay = parseMinutes(endTime) <= parseMinutes(startTime);
-
     const startHtml = slots
         .map(
             (t) => `<button type="button" class="time-slot-btn mono ${t === startTime ? "active" : ""}" data-start-time="${t}">${formatAmPm(t)}</button>`
@@ -1182,7 +1312,6 @@ function renderTimeScrollPanelHTML(startTime, endTime) {
             (t) => `<button type="button" class="time-slot-btn mono ${t === endTime ? "active" : ""}" data-end-time="${t}">${formatAmPm(t)}</button>`
         )
         .join("");
-
     return `
     <div class="time-wheel-panel">
       <div class="time-wheels-row">
@@ -1202,7 +1331,6 @@ function renderTimeScrollPanelHTML(startTime, endTime) {
 function loadSubmissionIntoEditForm(idx) {
     const target = submissionsQueue[idx];
     if (!target) return;
-
     if (!canStudentEditSubmission(target)) {
         state.view = "submissions";
         render();
@@ -1216,17 +1344,14 @@ function loadSubmissionIntoEditForm(idx) {
         }
         return;
     }
-
     state.editingSubmissionIndex = idx;
     state.view = "submit";
     renderStudentSubmitView();
-
     const titleEl = document.getElementById("subTitle");
     const catEl = document.getElementById("subCat");
     const venueEl = document.getElementById("subVenue");
     const orgEl = document.getElementById("subOrg");
     const descEl = document.getElementById("subDesc");
-
     if (titleEl) titleEl.value = target.title || "";
     if (catEl && target.category) catEl.value = target.category;
     if (venueEl) venueEl.value = target.venue || "Hall A, FCSIT";
@@ -1237,13 +1362,11 @@ function loadSubmissionIntoEditForm(idx) {
 async function deleteStudentSubmission(idx, returnView = "submit") {
     const target = submissionsQueue[idx];
     if (!target) return;
-
     try {
         await fetch(`/api/submissions/${idx}`, { method: "DELETE" });
     } catch {
         // Fallback to local state removal if endpoint isn't present
     }
-
     submissionsQueue.splice(idx, 1);
     if (state.editingSubmissionIndex === idx) {
         state.editingSubmissionIndex = null;
@@ -1254,7 +1377,6 @@ async function deleteStudentSubmission(idx, returnView = "submit") {
         state.editingSubmissionIndex -= 1;
     }
     reindexSubmissions();
-
     if (returnView === "submissions") {
         renderStudentSubmissionsPageView();
         const fb = document.getElementById("subTrackerFeedback");
@@ -1270,7 +1392,6 @@ function renderStudentSubmissionCardHTML(q, returnView) {
     const color = getStatusColor(q.status);
     const badgeStyle = getStatusBadgeInlineStyle(q.status);
     const needsReason = q.status === "Denied" || q.status === "Needs Edit";
-
     return `
     <div class="queue-card" style="${q.status === "Denied" ? "border-color:#dc2626;" : q.status === "Approved" || q.status === "Published" ? "border-color:#16a34a;" : ""}">
       <div class="queue-top">
@@ -1314,11 +1435,9 @@ function renderStudentSubmissionsPageView() {
     const filtered = mappedQueue.filter(
         (q) => state.studentSubTab === "All" || q.status === state.studentSubTab
     );
-
     const cardsHtml = filtered.length
         ? filtered.map((q) => renderStudentSubmissionCardHTML(q, "submissions")).join("")
         : `<p class="feed-sub">No submitted events in "${state.studentSubTab}".</p>`;
-
     appContent.innerHTML = `
     <p class="breadcrumb mono">STUDENT PAGE / MY SUBMISSIONS</p>
     <div class="page-header-row">
@@ -1328,7 +1447,6 @@ function renderStudentSubmissionsPageView() {
       </div>
       <button class="btn-primary" id="newProposalFromTrackerBtn" type="button">+ Submit an event</button>
     </div>
-
     <div class="card">
       <div class="queue-tabs">
         ${tabs
@@ -1338,33 +1456,27 @@ function renderStudentSubmissionsPageView() {
         )
         .join("")}
       </div>
-
       ${cardsHtml}
-
       <p id="subTrackerFeedback" class="feed-sub" style="color:var(--electric); font-weight:600; margin-top:0.65rem;"></p>
     </div>
   `;
-
     document.getElementById("newProposalFromTrackerBtn")?.addEventListener("click", () => {
         state.editingSubmissionIndex = null;
         state.view = "submit";
         render();
     });
-
     appContent.querySelectorAll("[data-subtab]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.studentSubTab = btn.dataset.subtab;
             renderStudentSubmissionsPageView();
         });
     });
-
     appContent.querySelectorAll("[data-student-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
             loadSubmissionIntoEditForm(Number(btn.dataset.studentEdit));
             window.scrollTo({ top: 0, behavior: "smooth" });
         });
     });
-
     appContent.querySelectorAll("[data-student-delete]").forEach((btn) => {
         btn.addEventListener("click", () => {
             deleteStudentSubmission(Number(btn.dataset.studentDelete), btn.dataset.returnView || "submissions");
@@ -1383,11 +1495,9 @@ function renderStudentSubmitView() {
     const isNextDay =
         parseMinutes(state.submitEndTime) <= parseMinutes(state.submitStartTime);
     const isEditing = state.editingSubmissionIndex !== null;
-
     const statusListHtml = mappedQueue.length
         ? mappedQueue.map((q) => renderStudentSubmissionCardHTML(q, "submit")).join("")
         : `<p class="feed-sub">No submissions yet. Submit a proposal on the left.</p>`;
-
     appContent.innerHTML = `
     <p class="breadcrumb mono">STUDENT PAGE / SOCIETY SUBMISSION</p>
     <div class="page-header-row">
@@ -1397,7 +1507,6 @@ function renderStudentSubmitView() {
       </div>
       <button class="btn-edit" id="openFullSubmissionsPageBtn" type="button">Open My Submissions Page →</button>
     </div>
-
     <div class="workspace-grid">
       <div class="card">
         <h2 class="feed-title">${isEditing ? "Edit event proposal" : "New event proposal"}</h2>
@@ -1451,7 +1560,6 @@ function renderStudentSubmitView() {
           <p id="formFeedback" class="feed-sub" style="color:var(--electric); margin-top:0.6rem;"></p>
         </form>
       </div>
-
       <div class="card">
         <h2 class="feed-title">Submission status tracker</h2>
         <p class="event-kicker mono" style="margin-top:0.15rem;">STUDENT TRACKER · NEEDS EDIT ≤3 DAYS AFTER LABEL</p>
@@ -1459,65 +1567,55 @@ function renderStudentSubmitView() {
       </div>
     </div>
   `;
-
     document.getElementById("openFullSubmissionsPageBtn")?.addEventListener("click", () => {
         state.view = "submissions";
         render();
     });
-
     document.getElementById("miniCalPrevBtn")?.addEventListener("click", () => {
         const prev = new Date(Date.UTC(state.submitCalYear, state.submitCalMonth - 1, 1));
         state.submitCalYear = prev.getUTCFullYear();
         state.submitCalMonth = prev.getUTCMonth();
         renderStudentSubmitView();
     });
-
     document.getElementById("miniCalNextBtn")?.addEventListener("click", () => {
         const next = new Date(Date.UTC(state.submitCalYear, state.submitCalMonth + 1, 1));
         state.submitCalYear = next.getUTCFullYear();
         state.submitCalMonth = next.getUTCMonth();
         renderStudentSubmitView();
     });
-
     appContent.querySelectorAll("[data-pick-date]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.submitDate = btn.dataset.pickDate;
             renderStudentSubmitView();
         });
     });
-
     appContent.querySelectorAll("[data-start-time]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.submitStartTime = btn.dataset.startTime;
             renderStudentSubmitView();
         });
     });
-
     appContent.querySelectorAll("[data-end-time]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.submitEndTime = btn.dataset.endTime;
             renderStudentSubmitView();
         });
     });
-
     appContent.querySelectorAll("[data-student-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
             loadSubmissionIntoEditForm(Number(btn.dataset.studentEdit));
             window.scrollTo({ top: 0, behavior: "smooth" });
         });
     });
-
     appContent.querySelectorAll("[data-student-delete]").forEach((btn) => {
         btn.addEventListener("click", () => {
             deleteStudentSubmission(Number(btn.dataset.studentDelete), btn.dataset.returnView || "submit");
         });
     });
-
     document.getElementById("cancelEditBtn")?.addEventListener("click", () => {
         state.editingSubmissionIndex = null;
         renderStudentSubmitView();
     });
-
     document.getElementById("submissionForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const payload = {
@@ -1528,7 +1626,6 @@ function renderStudentSubmitView() {
             organizer: document.getElementById("subOrg").value.trim(),
             description: document.getElementById("subDesc").value.trim()
         };
-
         if (state.editingSubmissionIndex !== null) {
             const idx = state.editingSubmissionIndex;
             const existing = submissionsQueue[idx];
@@ -1541,7 +1638,6 @@ function renderStudentSubmitView() {
                         : "Cannot save edit: the edit window has closed.";
                 return;
             }
-
             const updatedItem = {
                 ...existing,
                 ...payload,
@@ -1549,7 +1645,6 @@ function renderStudentSubmitView() {
                 needsEditMarkedAt: null,
                 adminNote: ""
             };
-
             try {
                 const patchRes = await fetch(`/api/submissions/${idx}`, {
                     method: "PATCH",
@@ -1571,7 +1666,6 @@ function renderStudentSubmitView() {
             } catch {
                 submissionsQueue[idx] = updatedItem;
             }
-
             state.editingSubmissionIndex = null;
             reindexSubmissions();
             renderStudentSubmitView();
@@ -1579,7 +1673,6 @@ function renderStudentSubmitView() {
                 "Updated your proposal and sent it back for admin review!";
             return;
         }
-
         const res = await fetch("/api/submissions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1603,7 +1696,6 @@ function renderStudentSubmitView() {
 async function applyAdminStatusChange(idx, nextStatus, noteText) {
     const current = submissionsQueue[idx];
     if (!current) return;
-
     const trimmedNote = (noteText ?? "").trim();
     const markedAt =
         nextStatus === "Needs Edit"
@@ -1611,14 +1703,12 @@ async function applyAdminStatusChange(idx, nextStatus, noteText) {
                 ? current.needsEditMarkedAt
                 : Date.now())
             : null;
-
     const payload = {
         status: nextStatus,
         needsEditMarkedAt: markedAt,
         adminNote: trimmedNote,
         reason: trimmedNote
     };
-
     try {
         const res = await fetch(`/api/submissions/${idx}/status`, {
             method: "PATCH",
@@ -1654,7 +1744,6 @@ async function applyAdminStatusChange(idx, nextStatus, noteText) {
             index: idx
         };
     }
-
     state.selectedAdminSubmissionIndex = idx;
     renderAdminView();
     const fb = document.getElementById("adminFeedback");
@@ -1667,7 +1756,6 @@ async function applyAdminStatusChange(idx, nextStatus, noteText) {
 async function publishApprovedSubmission(idx) {
     const target = submissionsQueue[idx];
     if (!target) return;
-
     if (target.status !== "Approved" && target.status !== "Published") {
         const fb = document.getElementById("adminFeedback");
         if (fb) {
@@ -1676,7 +1764,6 @@ async function publishApprovedSubmission(idx) {
         }
         return;
     }
-
     const res = await fetch(`/api/submissions/${idx}/publish`, {
         method: "POST"
     });
@@ -1702,7 +1789,6 @@ function renderAdminInspectorHTML(mappedQueue) {
       </div>
     `;
     }
-
     if (!mappedQueue.length) {
         return `
       <div class="card" id="adminInspectorCard">
@@ -1712,19 +1798,16 @@ function renderAdminInspectorHTML(mappedQueue) {
       </div>
     `;
     }
-
     const activeIdx =
         state.selectedAdminSubmissionIndex !== null &&
         mappedQueue.some((m) => m.index === state.selectedAdminSubmissionIndex)
             ? state.selectedAdminSubmissionIndex
             : mappedQueue[0].index;
-
     const item = mappedQueue.find((m) => m.index === activeIdx) || mappedQueue[0];
     const raw = submissionsQueue[item.index] || {};
     const isApprovedOrPublished =
         item.status === "Approved" || item.status === "Published";
     const badgeStyle = getStatusBadgeInlineStyle(item.status);
-
     return `
     <div class="card" id="adminInspectorCard">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.6rem;">
@@ -1737,28 +1820,23 @@ function renderAdminInspectorHTML(mappedQueue) {
           <button class="btn-edit" type="button" id="closeInspectorBtn">Close Details</button>
         </div>
       </div>
-
       <div class="meta-block" style="margin-top:0.85rem;">
         <div class="meta-label mono">ORGANIZER &amp; CATEGORY</div>
         <div><strong>${item.organizer}</strong></div>
         <div class="feed-sub">${item.category}</div>
       </div>
-
       <div class="meta-block">
         <div class="meta-label mono">DATE &amp; TIME</div>
         <div><strong>${item.dateTime}</strong></div>
       </div>
-
       <div class="meta-block">
         <div class="meta-label mono">VENUE</div>
         <div><strong>${item.venue}</strong></div>
       </div>
-
       <div class="meta-block">
         <div class="meta-label mono">EVENT DESCRIPTION</div>
         <div class="feed-item-desc">${raw.description || "No description provided."}</div>
       </div>
-
       <div class="form-group" style="margin-top:0.85rem;">
         <label for="adminReasonInput">Explanation for Needs Edit / Deny (shown to student)</label>
         <textarea
@@ -1768,7 +1846,6 @@ function renderAdminInspectorHTML(mappedQueue) {
           placeholder="Explain why edits are needed or why the submission was denied..."
         >${item.adminNote || ""}</textarea>
       </div>
-
       <div class="admin-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
         <button class="btn-approve" type="button" id="inspectorApproveBtn">Approve</button>
         <button class="btn-edit" type="button" id="inspectorNeedsEditBtn">Needs Edit (With Reason)</button>
@@ -1793,7 +1870,6 @@ function renderAdminView() {
     const visibleQueue = mappedQueue.filter(
         (item) => state.queueTab === "All" || item.status === state.queueTab
     );
-
     const queueHtml = visibleQueue.length
         ? visibleQueue
             .map((q) => {
@@ -1840,9 +1916,7 @@ function renderAdminView() {
             })
             .join("")
         : `<p class="feed-sub">No submissions in "${state.queueTab}".</p>`;
-
     const inspectorSource = visibleQueue.length ? visibleQueue : mappedQueue;
-
     appContent.innerHTML = `
     <p class="breadcrumb mono">ADMIN PAGE / APPROVAL &amp; PUBLISHING</p>
     <div class="page-header-row">
@@ -1851,7 +1925,6 @@ function renderAdminView() {
         <p class="page-subtitle">Signed in as ${state.user?.name || "Admin"} · Submissions must be <strong>Approved</strong> before they can be published to the live calendar.</p>
       </div>
     </div>
-
     <div class="workspace-grid">
       <div class="card">
         <div class="queue-tabs">
@@ -1862,11 +1935,8 @@ function renderAdminView() {
         )
         .join("")}
         </div>
-
         ${queueHtml}
-
         <p id="adminFeedback" class="feed-sub" style="color:var(--electric); font-weight:600;"></p>
-
         <div class="path-box">
           <div style="font-weight:700; font-size:0.85rem; margin-bottom:0.35rem;">Admin Moderation Workflow</div>
           <div class="mono" style="font-size:0.72rem; color:var(--electric);">
@@ -1875,18 +1945,15 @@ function renderAdminView() {
           <div class="feed-sub" style="margin-top:0.3rem;">Only Approved submissions can be published to /api/events and added to students' Google Calendars.</div>
         </div>
       </div>
-
       ${renderAdminInspectorHTML(inspectorSource)}
     </div>
   `;
-
     appContent.querySelectorAll("[data-qtab]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.queueTab = btn.dataset.qtab;
             renderAdminView();
         });
     });
-
     appContent.querySelectorAll("[data-open-inspector]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.selectedAdminSubmissionIndex = Number(btn.dataset.openInspector);
@@ -1895,19 +1962,16 @@ function renderAdminView() {
             document.getElementById("adminInspectorCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
     });
-
     document.getElementById("closeInspectorBtn")?.addEventListener("click", () => {
         state.inspectorOpen = false;
         renderAdminView();
     });
-
     appContent.querySelectorAll("[data-admin-status]").forEach((btn) => {
         btn.addEventListener("click", async () => {
             const idx = Number(btn.dataset.adminStatus);
             const nextStatus = btn.dataset.status;
             const existingNote = submissionsQueue[idx]?.adminNote || "";
             let note = existingNote;
-
             if (nextStatus === "Needs Edit" || nextStatus === "Denied") {
                 const inspectorInput =
                     state.inspectorOpen && state.selectedAdminSubmissionIndex === idx
@@ -1924,22 +1988,18 @@ function renderAdminView() {
                     note = prompted.trim();
                 }
             }
-
             await applyAdminStatusChange(idx, nextStatus, note);
         });
     });
-
     const activeInspectorIdx =
         state.selectedAdminSubmissionIndex !== null &&
         submissionsQueue[state.selectedAdminSubmissionIndex]
             ? state.selectedAdminSubmissionIndex
             : (visibleQueue[0]?.index ?? 0);
-
     document.getElementById("inspectorApproveBtn")?.addEventListener("click", async () => {
         const note = document.getElementById("adminReasonInput")?.value || "";
         await applyAdminStatusChange(activeInspectorIdx, "Approved", note);
     });
-
     document.getElementById("inspectorNeedsEditBtn")?.addEventListener("click", async () => {
         const inputEl = document.getElementById("adminReasonInput");
         let note = (inputEl?.value || "").trim();
@@ -1953,7 +2013,6 @@ function renderAdminView() {
         }
         await applyAdminStatusChange(activeInspectorIdx, "Needs Edit", note);
     });
-
     document.getElementById("inspectorDenyBtn")?.addEventListener("click", async () => {
         const inputEl = document.getElementById("adminReasonInput");
         let note = (inputEl?.value || "").trim();
@@ -1967,11 +2026,9 @@ function renderAdminView() {
         }
         await applyAdminStatusChange(activeInspectorIdx, "Denied", note);
     });
-
     document.getElementById("inspectorPublishBtn")?.addEventListener("click", async () => {
         await publishApprovedSubmission(activeInspectorIdx);
     });
-
     appContent.querySelectorAll("[data-admin-publish]").forEach((btn) => {
         btn.addEventListener("click", async () => {
             await publishApprovedSubmission(Number(btn.dataset.adminPublish));
@@ -1990,29 +2047,24 @@ function bindCalendarEvents() {
         state.view = "submit";
         render();
     });
-
     document.getElementById("goMySubmissionsBtn")?.addEventListener("click", () => {
         state.view = "submissions";
         render();
     });
-
     document.getElementById("goAdminBtn")?.addEventListener("click", () => {
         state.view = "admin";
         render();
     });
-
     appContent.querySelectorAll("[data-quick]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.quickFilter = btn.dataset.quick;
             renderCalendarView();
         });
     });
-
     document.getElementById("categorySelect")?.addEventListener("change", (e) => {
         state.categoryFilter = e.target.value;
         renderCalendarView();
     });
-
     document.getElementById("clearFiltersBtn")?.addEventListener("click", () => {
         state.quickFilter = "All events";
         state.categoryFilter = "All";
@@ -2020,12 +2072,10 @@ function bindCalendarEvents() {
         searchInput.value = "";
         renderCalendarView();
     });
-
     document.getElementById("todayBtn")?.addEventListener("click", () => {
         state.selectedDate = "2026-12-14";
         renderCalendarView();
     });
-
     appContent.querySelectorAll(".cal-day[data-date]").forEach((cell) => {
         cell.addEventListener("click", () => {
             state.selectedDate = cell.dataset.date;
@@ -2034,7 +2084,6 @@ function bindCalendarEvents() {
             renderCalendarView();
         });
     });
-
     appContent.querySelectorAll("[data-open-event]").forEach((el) => {
         el.addEventListener("click", () => openEventDetails(el.dataset.openEvent));
     });
@@ -2048,7 +2097,6 @@ function render() {
     applySidebarState();
     renderSessionTopbar();
     renderNavigation();
-
     if (state.view === "home") {
         renderHomeView();
     } else if (state.view === "helpdesk") {
@@ -2070,46 +2118,51 @@ function render() {
 
 topbarThemeBtn.addEventListener("click", toggleTheme);
 sidebarThemeBtn.addEventListener("click", toggleTheme);
-
 sidebarHelpBtn.addEventListener("click", () => {
     state.view = "helpdesk";
     if (window.innerWidth <= 900) setSidebarCollapsed(true);
     render();
 });
-
 sidebarToggleBtn.addEventListener("click", () => {
     setSidebarCollapsed(!state.sidebarCollapsed);
 });
-
 mobileMenuBtn.addEventListener("click", () => {
     setSidebarCollapsed(!state.sidebarCollapsed);
 });
-
 drawerBackdrop.addEventListener("click", () => {
     setSidebarCollapsed(true);
 });
-
 sidebarLogoutBtn.addEventListener("click", logout);
-
 window.addEventListener("resize", () => {
     if (window.innerWidth <= 900 && !drawerBackdrop.classList.contains("open")) {
         state.sidebarCollapsed = true;
     }
     applySidebarState();
 });
-
+let searchTimer = null;
 searchInput.addEventListener("input", (e) => {
     state.search = e.target.value;
-    if (state.view === "details") state.view = "calendar";
-    render();
+    if (state.view === "details" || (state.user && state.view === "admin")) {
+        state.view = "calendar";
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        try {
+            const q = state.search.trim();
+            const url = q ? `/api/events?search=${encodeURIComponent(q)}` : "/api/events";
+            const res = await fetch(url);
+            if (res.ok) eventsData = await res.json();
+        } catch {
+            // Falls back to local filtering if offline
+        }
+        render();
+    }, 180);
 });
-
 document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInput.focus();
     }
 });
-
 applyTheme();
 loadInitialData();
