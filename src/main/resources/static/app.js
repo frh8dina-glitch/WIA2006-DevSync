@@ -515,6 +515,9 @@ function devSyncBrandBadgeHTML() {
 }
 
 function renderHomeView() {
+    if (state.loginRole === "admin" && state.authMode === "register") {
+        state.authMode = "login";
+    }
     const isRegister = state.authMode === "register";
     const isAdminRole = state.loginRole === "admin";
     const defaultEmail = isRegister
@@ -527,9 +530,8 @@ function renderHomeView() {
       ${devSyncBrandBadgeHTML()}
       <h1>One campus. All in sync.</h1>
       <p>
-        Sign in or create an account with your university email and password using the dedicated Student or Admin portal.
-        Students browse approved campus events, track their submissions, and propose society events,
-        while admins review, approve, and publish submissions.
+        Sign in with your university email and password using the dedicated Student or Admin portal.
+        Students can create a new account to browse events and submit proposals, while authorized admins review, approve, and publish submissions.
       </p>
     </section>
 
@@ -537,37 +539,41 @@ function renderHomeView() {
       <div class="card">
         <span class="event-kicker mono">UNIVERSITY SINGLE SIGN-ON</span>
         <h2 class="feed-title" style="margin-top:0.2rem;">
-          ${isRegister ? "Create a DevSync Account" : "Sign in to DevSync"}
+          ${isRegister ? "Create a Student Account" : "Sign in to DevSync"}
         </h2>
         <p class="feed-sub" style="margin-bottom:1rem;">
           ${
         isRegister
-            ? `Register a new ${isAdminRole ? "Admin" : "Student"} account with your university email.`
+            ? "Register a new Student account with your university email."
             : "Choose whether you are logging in as a Student or an Admin."
     }
         </p>
 
-        <div class="role-switch" role="tablist" aria-label="Account role">
-          <button
-            type="button"
-            class="role-tab ${!isAdminRole ? "active-student" : ""}"
-            data-role-tab="student"
-          >
-            ${isRegister ? "Student Account" : "Student Login"}
-          </button>
-          <button
-            type="button"
-            class="role-tab ${isAdminRole ? "active-admin" : ""}"
-            data-role-tab="admin"
-          >
-            ${isRegister ? "Admin Account" : "Admin Login"}
-          </button>
-        </div>
+        ${
+        isRegister
+            ? ""
+            : `<div class="role-switch" role="tablist" aria-label="Account role">
+                  <button
+                    type="button"
+                    class="role-tab ${!isAdminRole ? "active-student" : ""}"
+                    data-role-tab="student"
+                  >
+                    Student Login
+                  </button>
+                  <button
+                    type="button"
+                    class="role-tab ${isAdminRole ? "active-admin" : ""}"
+                    data-role-tab="admin"
+                  >
+                    Admin Login
+                  </button>
+                </div>`
+    }
 
         <div class="demo-hint mono">
           ${
         isAdminRole
-            ? "ADMIN ACCESS: Approves/edits/denies submissions & publishes approved events to the live calendar."
+            ? "ADMIN ACCESS: Pre-authorized accounts only. Approves/edits/denies submissions & publishes events."
             : "STUDENT ACCESS: Views Student Calendar, My submissions tracker, reminders & submits society events."
     }
         </div>
@@ -581,7 +587,7 @@ function renderHomeView() {
                       id="uniFullName"
                       class="form-control"
                       type="text"
-                      placeholder="${isAdminRole ? "e.g., Dr. Ahmad (FCSIT Admin)" : "e.g., Aisyah Sofea"}"
+                      placeholder="e.g., Aisyah Sofea"
                       required
                     />
                   </div>`
@@ -626,25 +632,31 @@ function renderHomeView() {
           <button class="btn-primary" style="width:100%;" type="submit">
             ${
         isRegister
-            ? `Create ${isAdminRole ? "Admin" : "Student"} Account →`
+            ? "Create Student Account →"
             : `Continue as ${isAdminRole ? "Admin" : "Student"} →`
     }
           </button>
           <p id="loginError" class="error-text"></p>
 
-          <div style="margin-top:0.85rem; text-align:center; font-size:0.86rem;">
-            <span class="feed-sub">
-              ${isRegister ? "Already have an account?" : "First time using DevSync?"}
-            </span>
-            <button
-              id="toggleAuthModeBtn"
-              type="button"
-              class="clear-link"
-              style="margin-left:0.35rem; font-weight:700; color:var(--electric);"
-            >
-              ${isRegister ? "Sign in instead" : "Create an account"}
-            </button>
-          </div>
+          ${
+        !isAdminRole
+            ? `<div style="margin-top:0.85rem; text-align:center; font-size:0.86rem;">
+                    <span class="feed-sub">
+                      ${isRegister ? "Already have an account?" : "First time using DevSync?"}
+                    </span>
+                    <button
+                      id="toggleAuthModeBtn"
+                      type="button"
+                      class="clear-link"
+                      style="margin-left:0.35rem; font-weight:700; color:var(--electric);"
+                    >
+                      ${isRegister ? "Sign in instead" : "Create a student account"}
+                    </button>
+                  </div>`
+            : `<p class="feed-sub" style="margin-top:0.85rem; text-align:center; font-size:0.8rem;">
+                    Admin access is restricted to pre-registered FCSIT administrators.
+                  </p>`
+    }
         </form>
       </div>
 
@@ -671,12 +683,16 @@ function renderHomeView() {
     appContent.querySelectorAll("[data-role-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
             state.loginRole = btn.dataset.roleTab;
+            if (state.loginRole === "admin") {
+                state.authMode = "login";
+            }
             renderHomeView();
         });
     });
 
-    document.getElementById("toggleAuthModeBtn").addEventListener("click", () => {
+    document.getElementById("toggleAuthModeBtn")?.addEventListener("click", () => {
         state.authMode = state.authMode === "register" ? "login" : "register";
+        state.loginRole = "student";
         state.showPassword = false;
         renderHomeView();
     });
@@ -712,7 +728,7 @@ function renderHomeView() {
         const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
         const bodyPayload =
             state.authMode === "register"
-                ? { username: email, password, fullName, role: state.loginRole }
+                ? { username: email, password, fullName, role: "student" }
                 : { username: email, password, role: state.loginRole };
 
         try {
@@ -726,7 +742,7 @@ function renderHomeView() {
 
             if (!res.ok) {
                 if (state.authMode === "register") {
-                    errorEl.textContent = data.error || "Could not create account.";
+                    errorEl.textContent = data.error || "Could not create student account.";
                 } else {
                     errorEl.textContent =
                         state.loginRole === "admin"

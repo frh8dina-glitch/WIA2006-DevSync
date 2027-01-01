@@ -27,14 +27,14 @@ public class AuthService {
         return passwordEncoder.encode(rawPassword);
     }
 
+
+
     public Optional<LoginResponse> register(String username, String password, String fullName, String role) {
         if (username == null || username.isBlank() || password == null || password.length() < 6) {
             return Optional.empty();
         }
         String cleanEmail = username.trim().toLowerCase();
-        String cleanRole = ("admin".equalsIgnoreCase(role)) ? "admin" : "student";
 
-        // Reject if email is already registered
         if (adminRepo.findByUsernameIgnoreCase(cleanEmail).isPresent()) {
             return Optional.empty();
         }
@@ -47,10 +47,10 @@ public class AuthService {
                 cleanEmail,
                 hashPassword(password),
                 resolvedName,
-                cleanRole
+                "student"
         ));
 
-        return Optional.of(issueSession(created));
+        return Optional.of(issueSession(created, "student"));
     }
 
     public boolean emailExists(String username) {
@@ -61,6 +61,7 @@ public class AuthService {
     public Optional<LoginResponse> login(String username, String password, String expectedRole) {
         if (username == null || password == null) return Optional.empty();
         String cleanEmail = username.trim().toLowerCase();
+        String requestedRole = ("admin".equalsIgnoreCase(expectedRole)) ? "admin" : "student";
 
         Optional<AdminUser> userOpt = adminRepo.findByUsernameIgnoreCase(cleanEmail);
         if (userOpt.isEmpty()) {
@@ -68,9 +69,10 @@ public class AuthService {
         }
 
         AdminUser user = userOpt.get();
+        String storedRole = user.getRole() == null ? "" : user.getRole().trim().toLowerCase();
 
-        // Ensure role matches the tab selected (student vs admin)
-        if (expectedRole != null && !expectedRole.isBlank() && !user.getRole().equalsIgnoreCase(expectedRole.trim())) {
+        boolean roleAllowed = "both".equals(storedRole) || storedRole.equals(requestedRole);
+        if (expectedRole != null && !expectedRole.isBlank() && !roleAllowed) {
             return Optional.empty();
         }
 
@@ -78,18 +80,18 @@ public class AuthService {
             return Optional.empty();
         }
 
-        return Optional.of(issueSession(user));
+        String sessionRole = "both".equals(storedRole) ? requestedRole : storedRole;
+        return Optional.of(issueSession(user, sessionRole));
     }
 
-    // Backwards-compatible overload if called without role
     public Optional<LoginResponse> login(String username, String password) {
         return login(username, password, null);
     }
 
-    private LoginResponse issueSession(AdminUser user) {
+    private LoginResponse issueSession(AdminUser user, String activeRole) {
         String token = UUID.randomUUID().toString();
         activeSessions.put(token, user.getUsername());
-        return new LoginResponse(token, user.getUsername(), user.getFullName(), user.getRole());
+        return new LoginResponse(token, user.getUsername(), user.getFullName(), activeRole);
     }
 
     public Optional<AdminUser> verifySession(String authHeader) {

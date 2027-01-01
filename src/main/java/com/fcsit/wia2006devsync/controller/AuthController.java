@@ -54,6 +54,10 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<Object> register(@RequestBody RegisterRequest req) {
+        if (req.getRole() != null && "admin".equalsIgnoreCase(req.getRole().trim())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Admin accounts cannot be created via public sign-up."));
+        }
         if (req.getUsername() == null || !req.getUsername().trim().toLowerCase().endsWith(".edu.my")) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Please use a valid university email address ending in .edu.my."));
@@ -71,7 +75,7 @@ public class AuthController {
                 req.getUsername(),
                 req.getPassword(),
                 req.getFullName(),
-                req.getRole()
+                "student"
         );
 
         if (created.isPresent()) {

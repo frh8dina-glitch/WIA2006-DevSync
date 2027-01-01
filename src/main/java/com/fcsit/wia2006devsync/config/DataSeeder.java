@@ -35,23 +35,19 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (adminRepo.findByUsernameIgnoreCase("admin.fcsit@um.edu.my").isEmpty()) {
-            adminRepo.save(new AdminUser(
-                    "admin.fcsit@um.edu.my",
-                    authService.hashPassword("DevSync2026!"),
-                    "FCSIT Event Admin",
-                    "admin"
-            ));
-        }
-        if (adminRepo.findByUsernameIgnoreCase("24001234@siswa.um.edu.my").isEmpty()) {
-            adminRepo.save(new AdminUser(
-                    "24001234@siswa.um.edu.my",
-                    authService.hashPassword("DevSync2026!"),
-                    "FCSIT Student",
-                    "student"
-            ));
-        }
+        // 1. Default demo accounts (keeps the pre-filled login boxes working for lecturers)
+        seedAccount("admin.fcsit@um.edu.my", "DevSync2026!", "FCSIT Event Admin", "admin");
+        seedAccount("24001234@siswa.um.edu.my", "DevSync2026!", "FCSIT Student", "student");
 
+        // 2. 5 Group Member Accounts (role = "both" works on BOTH Student & Admin tabs)
+        // TODO: Replace member2–member5 emails, passwords (if desired), and names below!
+        seedAccount("24001616@siswa.um.edu.my", "N*Col67n", "Arinah", "both");
+        seedAccount("24001391@siswa.um.edu.my", "abc123", "Hasna", "both");
+        seedAccount("24001507@siswa.um.edu.my", "abc123", "Ezryn", "both");
+        seedAccount("24001443@siswa.um.edu.my", "abc123", "Farah", "both");
+        seedAccount("25062116@siswa.um.edu.my", "abc123", "Dinda", "both");
+
+        // 3. Seed default campus events
         if (eventRepo.count() == 0) {
             eventRepo.saveAll(List.of(
                     new CampusEvent(
@@ -160,6 +156,7 @@ public class DataSeeder implements CommandLineRunner {
             ));
         }
 
+        // 4. Seed initial submissions
         if (submissionRepo.count() == 0) {
             long now = System.currentTimeMillis();
 
@@ -179,5 +176,23 @@ public class DataSeeder implements CommandLineRunner {
 
             submissionRepo.saveAll(List.of(s1, s2, s3));
         }
+    }
+
+    private void seedAccount(String email, String rawPassword, String fullName, String role) {
+        String cleanEmail = email.trim().toLowerCase();
+        adminRepo.findByUsernameIgnoreCase(cleanEmail).ifPresentOrElse(
+                existing -> {
+                    existing.setFullName(fullName);
+                    existing.setRole(role);
+                    existing.setPasswordHash(authService.hashPassword(rawPassword));
+                    adminRepo.save(existing);
+                },
+                () -> adminRepo.save(new AdminUser(
+                        cleanEmail,
+                        authService.hashPassword(rawPassword),
+                        fullName,
+                        role
+                ))
+        );
     }
 }
