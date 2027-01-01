@@ -514,9 +514,6 @@ function devSyncBrandBadgeHTML() {
 }
 
 function renderHomeView() {
-    const defaultEmail =
-        state.loginRole === "admin" ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my";
-
     appContent.innerHTML = `
     <section class="home-hero">
       ${devSyncBrandBadgeHTML()}
@@ -559,15 +556,16 @@ function renderHomeView() {
     }
         </div>
 
-        <form id="universityLoginForm">
+        <form id="universityLoginForm" autocomplete="on">
           <div class="form-group">
             <label for="uniEmail">University Email *</label>
             <input
               id="uniEmail"
               class="form-control"
               type="email"
-              value="${defaultEmail}"
-              placeholder="name@siswa.um.edu.my"
+              value=""
+              autocomplete="username"
+              placeholder="${state.loginRole === "admin" ? "admin.fcsit@um.edu.my" : "name@siswa.um.edu.my"}"
               required
             />
           </div>
@@ -579,7 +577,8 @@ function renderHomeView() {
                 id="uniPassword"
                 class="form-control"
                 type="${state.showPassword ? "text" : "password"}"
-                value="DevSync2026!"
+                value=""
+                autocomplete="current-password"
                 placeholder="Enter your password"
                 required
               />
@@ -631,7 +630,7 @@ function renderHomeView() {
 
     document.getElementById("togglePasswordEye").addEventListener("click", () => {
         const pwInput = document.getElementById("uniPassword");
-        const currentVal = pwInput ? pwInput.value : "DevSync2026!";
+        const currentVal = pwInput ? pwInput.value : "";
         state.showPassword = !state.showPassword;
         renderHomeView();
         const updatedPwInput = document.getElementById("uniPassword");
