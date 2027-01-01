@@ -39,6 +39,7 @@ const state = {
     user: savedSession,
     theme: loadSavedTheme(),
     loginRole: "student",
+    authMode: "login",
     showPassword: false,
     sidebarCollapsed: loadSidebarCollapsed(),
     view: savedSession
@@ -514,15 +515,19 @@ function devSyncBrandBadgeHTML() {
 }
 
 function renderHomeView() {
-    const defaultEmail =
-        state.loginRole === "admin" ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my";
+    const isRegister = state.authMode === "register";
+    const isAdminRole = state.loginRole === "admin";
+    const defaultEmail = isRegister
+        ? ""
+        : (isAdminRole ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my");
+    const defaultPassword = isRegister ? "" : "DevSync2026!";
 
     appContent.innerHTML = `
     <section class="home-hero">
       ${devSyncBrandBadgeHTML()}
       <h1>One campus. All in sync.</h1>
       <p>
-        Sign in with your university email and password using the dedicated Student or Admin portal.
+        Sign in or create an account with your university email and password using the dedicated Student or Admin portal.
         Students browse approved campus events, track their submissions, and propose society events,
         while admins review, approve, and publish submissions.
       </p>
@@ -531,35 +536,58 @@ function renderHomeView() {
     <div class="home-grid">
       <div class="card">
         <span class="event-kicker mono">UNIVERSITY SINGLE SIGN-ON</span>
-        <h2 class="feed-title" style="margin-top:0.2rem;">Sign in to DevSync</h2>
-        <p class="feed-sub" style="margin-bottom:1rem;">Choose whether you are logging in as a Student or an Admin.</p>
+        <h2 class="feed-title" style="margin-top:0.2rem;">
+          ${isRegister ? "Create a DevSync Account" : "Sign in to DevSync"}
+        </h2>
+        <p class="feed-sub" style="margin-bottom:1rem;">
+          ${
+        isRegister
+            ? `Register a new ${isAdminRole ? "Admin" : "Student"} account with your university email.`
+            : "Choose whether you are logging in as a Student or an Admin."
+    }
+        </p>
 
         <div class="role-switch" role="tablist" aria-label="Account role">
           <button
             type="button"
-            class="role-tab ${state.loginRole === "student" ? "active-student" : ""}"
+            class="role-tab ${!isAdminRole ? "active-student" : ""}"
             data-role-tab="student"
           >
-            Student Login
+            ${isRegister ? "Student Account" : "Student Login"}
           </button>
           <button
             type="button"
-            class="role-tab ${state.loginRole === "admin" ? "active-admin" : ""}"
+            class="role-tab ${isAdminRole ? "active-admin" : ""}"
             data-role-tab="admin"
           >
-            Admin Login
+            ${isRegister ? "Admin Account" : "Admin Login"}
           </button>
         </div>
 
         <div class="demo-hint mono">
           ${
-        state.loginRole === "admin"
+        isAdminRole
             ? "ADMIN ACCESS: Approves/edits/denies submissions & publishes approved events to the live calendar."
             : "STUDENT ACCESS: Views Student Calendar, My submissions tracker, reminders & submits society events."
     }
         </div>
 
         <form id="universityLoginForm">
+          ${
+        isRegister
+            ? `<div class="form-group">
+                    <label for="uniFullName">Full Name *</label>
+                    <input
+                      id="uniFullName"
+                      class="form-control"
+                      type="text"
+                      placeholder="${isAdminRole ? "e.g., Dr. Ahmad (FCSIT Admin)" : "e.g., Aisyah Sofea"}"
+                      required
+                    />
+                  </div>`
+            : ""
+    }
+
           <div class="form-group">
             <label for="uniEmail">University Email *</label>
             <input
@@ -567,20 +595,20 @@ function renderHomeView() {
               class="form-control"
               type="email"
               value="${defaultEmail}"
-              placeholder="name@siswa.um.edu.my"
+              placeholder="${isAdminRole ? "name@um.edu.my" : "matricnumber@siswa.um.edu.my"}"
               required
             />
           </div>
 
           <div class="form-group">
-            <label for="uniPassword">Password *</label>
+            <label for="uniPassword">${isRegister ? "Choose Password (min. 6 characters) *" : "Password *"}</label>
             <div class="password-wrap">
               <input
                 id="uniPassword"
                 class="form-control"
                 type="${state.showPassword ? "text" : "password"}"
-                value="DevSync2026!"
-                placeholder="Enter your password"
+                value="${defaultPassword}"
+                placeholder="${isRegister ? "Create a password" : "Enter your password"}"
                 required
               />
               <button
@@ -596,9 +624,27 @@ function renderHomeView() {
           </div>
 
           <button class="btn-primary" style="width:100%;" type="submit">
-            Continue as ${state.loginRole === "admin" ? "Admin" : "Student"} →
+            ${
+        isRegister
+            ? `Create ${isAdminRole ? "Admin" : "Student"} Account →`
+            : `Continue as ${isAdminRole ? "Admin" : "Student"} →`
+    }
           </button>
           <p id="loginError" class="error-text"></p>
+
+          <div style="margin-top:0.85rem; text-align:center; font-size:0.86rem;">
+            <span class="feed-sub">
+              ${isRegister ? "Already have an account?" : "First time using DevSync?"}
+            </span>
+            <button
+              id="toggleAuthModeBtn"
+              type="button"
+              class="clear-link"
+              style="margin-left:0.35rem; font-weight:700; color:var(--electric);"
+            >
+              ${isRegister ? "Sign in instead" : "Create an account"}
+            </button>
+          </div>
         </form>
       </div>
 
@@ -629,19 +675,28 @@ function renderHomeView() {
         });
     });
 
+    document.getElementById("toggleAuthModeBtn").addEventListener("click", () => {
+        state.authMode = state.authMode === "register" ? "login" : "register";
+        state.showPassword = false;
+        renderHomeView();
+    });
+
     document.getElementById("togglePasswordEye").addEventListener("click", () => {
-        const pwInput = document.getElementById("uniPassword");
-        const currentVal = pwInput ? pwInput.value : "DevSync2026!";
+        const emailVal = document.getElementById("uniEmail")?.value || "";
+        const pwVal = document.getElementById("uniPassword")?.value || "";
+        const nameVal = document.getElementById("uniFullName")?.value || "";
         state.showPassword = !state.showPassword;
         renderHomeView();
-        const updatedPwInput = document.getElementById("uniPassword");
-        if (updatedPwInput) updatedPwInput.value = currentVal;
+        if (document.getElementById("uniEmail")) document.getElementById("uniEmail").value = emailVal;
+        if (document.getElementById("uniPassword")) document.getElementById("uniPassword").value = pwVal;
+        if (document.getElementById("uniFullName")) document.getElementById("uniFullName").value = nameVal;
     });
 
     document.getElementById("universityLoginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const email = document.getElementById("uniEmail").value.trim();
         const password = document.getElementById("uniPassword").value;
+        const fullName = document.getElementById("uniFullName")?.value.trim() || "";
         const errorEl = document.getElementById("loginError");
         errorEl.textContent = "";
 
@@ -654,39 +709,48 @@ function renderHomeView() {
             return;
         }
 
-        if (state.loginRole === "admin") {
-            try {
-                const res = await fetch("/api/auth/login", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ username: email, password })
-                });
-                if (!res.ok) {
-                    errorEl.textContent = "Invalid admin email or password.";
-                    return;
+        const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+        const bodyPayload =
+            state.authMode === "register"
+                ? { username: email, password, fullName, role: state.loginRole }
+                : { username: email, password, role: state.loginRole };
+
+        try {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(bodyPayload)
+            });
+
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                if (state.authMode === "register") {
+                    errorEl.textContent = data.error || "Could not create account.";
+                } else {
+                    errorEl.textContent =
+                        state.loginRole === "admin"
+                            ? "Invalid admin email or password"
+                            : "Invalid student email or password";
                 }
-                const authData = await res.json();
-                saveSession({
-                    email: authData.username,
-                    role: "admin",
-                    name: authData.fullName,
-                    token: authData.token
-                });
-            } catch {
-                errorEl.textContent = "Unable to reach authentication server.";
                 return;
             }
-        } else {
-            saveSession({
-                email,
-                role: "student",
-                name: formatNameFromEmail(email)
-            });
-        }
 
-        state.showPassword = false;
-        state.view = state.loginRole === "admin" ? "admin" : "calendar";
-        render();
+            const actualRole = (data.role || state.loginRole).toLowerCase();
+            saveSession({
+                email: data.username,
+                role: actualRole,
+                name: data.fullName || formatNameFromEmail(data.username),
+                token: data.token
+            });
+
+            state.authMode = "login";
+            state.showPassword = false;
+            state.view = actualRole === "admin" ? "admin" : "calendar";
+            render();
+        } catch {
+            errorEl.textContent = "Unable to reach authentication server.";
+        }
     });
 }
 

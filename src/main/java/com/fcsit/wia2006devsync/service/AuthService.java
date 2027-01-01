@@ -15,7 +15,6 @@ public class AuthService {
 
     private final AdminUserRepository adminRepo;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    // Maps active Bearer token -> username
     private final Map<String, String> activeSessions = new ConcurrentHashMap<>();
 
     public AuthService(AdminUserRepository adminRepo) {
@@ -24,37 +23,108 @@ public class AuthService {
 
     public record LoginResponse(String token, String username, String fullName, String role) {}
 
-    public Optional<LoginResponse> login(String username, String rawPassword) {
-        if (username == null || rawPassword == null) return Optional.empty();
-
-        return adminRepo.findByUsernameIgnoreCase(username.trim())
-                .filter(admin -> passwordEncoder.matches(rawPassword, admin.getPasswordHash()))
-                .map(admin -> {
-                    String token = UUID.randomUUID().toString();
-                    activeSessions.put(token, admin.getUsername());
-                    return new LoginResponse(token, admin.getUsername(), admin.getFullName(), admin.getRole());
-                });
-    }
-
-    public void logout(String authHeader) {
-        extractToken(authHeader).ifPresent(activeSessions::remove);
-    }
-
-    public Optional<AdminUser> verifySession(String authHeader) {
-        return extractToken(authHeader)
-                .map(activeSessions::get)
-                .flatMap(adminRepo::findByUsernameIgnoreCase);
-    }
-
     public String hashPassword(String rawPassword) {
         return passwordEncoder.encode(rawPassword);
     }
 
-    private Optional<String> extractToken(String authHeader) {
-        if (authHeader == null || authHeader.isBlank()) return Optional.empty();
-        if (authHeader.startsWith("Bearer ")) {
-            return Optional.of(authHeader.substring(7).trim());
+    public Optional<LoginResponse> register(String username, String password, String fullName, String role) {
+        if (username == null || username.isBlank() || password == null || password.length() < 6) {
+            return Optional.empty();
         }
-        return Optional.of(authHeader.trim());
+        String cleanEmail = username.trim().toLowerCase();
+        String cleanRole = ("admin".equalsIgnoreCase(role)) ? "admin" : "student";
+
+        // Reject if email is already registered
+        if (adminRepo.findByUsernameIgnoreCase(cleanEmail).isPresent()) {
+            return Optional.empty();
+        }
+
+        String resolvedName = (fullName != null && !fullName.isBlank())
+                ? fullName.trim()
+                : formatNameFromEmail(cleanEmail);
+
+        AdminUser created = adminRepo.save(new AdminUser(
+                cleanEmail,
+                hashPassword(password),
+                resolvedName,
+                cleanRole
+        ));
+
+        return Optional.of(issueSession(created));
+    }
+
+    public boolean emailExists(String username) {
+        if (username == null || username.isBlank()) return false;
+        return adminRepo.findByUsernameIgnoreCase(username.trim().toLowerCase()).isPresent();
+    }
+
+    public Optional<LoginResponse> login(String username, String password, String expectedRole) {
+        if (username == null || password == null) return Optional.empty();
+        String cleanEmail = username.trim().toLowerCase();
+
+        Optional<AdminUser> userOpt = adminRepo.findByUsernameIgnoreCase(cleanEmail);
+        if (userOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        AdminUser user = userOpt.get();
+
+        // Ensure role matches the tab selected (student vs admin)
+        if (expectedRole != null && !expectedRole.isBlank() && !user.getRole().equalsIgnoreCase(expectedRole.trim())) {
+            return Optional.empty();
+        }
+
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            return Optional.empty();
+        }
+
+        return Optional.of(issueSession(user));
+    }
+
+    // Backwards-compatible overload if called without role
+    public Optional<LoginResponse> login(String username, String password) {
+        return login(username, password, null);
+    }
+
+    private LoginResponse issueSession(AdminUser user) {
+        String token = UUID.randomUUID().toString();
+        activeSessions.put(token, user.getUsername());
+        return new LoginResponse(token, user.getUsername(), user.getFullName(), user.getRole());
+    }
+
+    public Optional<AdminUser> verifySession(String authHeader) {
+        String token = extractToken(authHeader);
+        if (token == null) return Optional.empty();
+        String username = activeSessions.get(token);
+        if (username == null) return Optional.empty();
+        return adminRepo.findByUsernameIgnoreCase(username);
+    }
+
+    public void logout(String authHeader) {
+        String token = extractToken(authHeader);
+        if (token != null) {
+            activeSessions.remove(token);
+        }
+    }
+
+    private String extractToken(String authHeader) {
+        if (authHeader == null || authHeader.isBlank()) return null;
+        if (authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7).trim();
+        }
+        return authHeader.trim();
+    }
+
+    private String formatNameFromEmail(String email) {
+        String local = email.split("@")[0];
+        String[] parts = local.split("[._-]+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (!p.isEmpty()) {
+                if (sb.length() > 0) sb.append(" ");
+                sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : "FCSIT Member";
     }
 }
