@@ -520,10 +520,8 @@ function renderHomeView() {
     }
     const isRegister = state.authMode === "register";
     const isAdminRole = state.loginRole === "admin";
-    const defaultEmail = isRegister
-        ? ""
-        : (isAdminRole ? "admin.fcsit@um.edu.my" : "24001234@siswa.um.edu.my");
-    const defaultPassword = isRegister ? "" : "DevSync2026!";
+    const defaultEmail = "";
+    const defaultPassword = "";
 
     appContent.innerHTML = `
     <section class="home-hero">
