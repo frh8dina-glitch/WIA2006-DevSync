@@ -87,6 +87,7 @@ const state = {
     submitCalMonth: REAL_NOW.getMonth(),
     calYear: REAL_NOW.getFullYear(),
     calMonth: REAL_NOW.getMonth(),
+    monthMenuOpen: false,
     submitStartTime: "09:00",
     submitEndTime: "11:00",
     editingSubmissionIndex: null,
@@ -233,6 +234,7 @@ function logout() {
     state.editingSubmissionIndex = null;
     state.selectedAdminSubmissionIndex = null;
     state.inspectorOpen = false;
+    state.monthMenuOpen = false;
     state.view = "home";
     render();
 }
@@ -958,6 +960,51 @@ function ensureCalendarStylesInjected() {
       body.dark-mode .cal-grid { border-color: rgba(148, 163, 184, 0.18); }
       body.dark-mode .cal-nav-btn { background: rgba(30, 41, 59, 0.9); color: #e2e8f0; border-color: rgba(148, 163, 184, 0.25); }
       body.dark-mode .cal-nav-btn:hover { background: rgba(51, 65, 85, 0.95); }
+      .month-dropdown-wrap { position: relative; display: inline-block; }
+      .month-dropdown-btn { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; user-select: none; }
+      .month-dropdown-menu {
+          position: absolute;
+          top: calc(100% + 6px);
+          left: 0;
+          z-index: 60;
+          min-width: 175px;
+          max-height: 210px;
+          overflow-y: auto;
+          background: var(--surface, #ffffff);
+          border: 1px solid var(--border, #e2e8f0);
+          border-radius: 12px;
+          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+          padding: 0.35rem;
+          display: none;
+      }
+      .month-dropdown-menu.open { display: block; }
+      .month-dropdown-item {
+          width: 100%;
+          text-align: left;
+          appearance: none;
+          border: none;
+          background: transparent;
+          color: var(--text, #0f172a);
+          font-family: inherit;
+          font-size: 0.84rem;
+          font-weight: 500;
+          padding: 0.46rem 0.68rem;
+          border-radius: 8px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+      }
+      .month-dropdown-item:hover { background: rgba(37, 99, 235, 0.08); }
+      .month-dropdown-item.active { background: #2563eb; color: #ffffff; font-weight: 700; }
+      body.dark-mode .month-dropdown-menu {
+          background: #0f172a;
+          border-color: rgba(148, 163, 184, 0.25);
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      }
+      body.dark-mode .month-dropdown-item { color: #e2e8f0; }
+      body.dark-mode .month-dropdown-item:hover { background: rgba(59, 130, 246, 0.2); }
+      body.dark-mode .month-dropdown-item.active { background: #2563eb; color: #ffffff; }
     `;
     document.head.appendChild(styleEl);
 }
@@ -1096,9 +1143,21 @@ function renderCalendarView() {
             ...CALENDAR_MONTH_OPTIONS
         ];
 
+    const activeMonthLabel = `${CALENDAR_MONTH_NAMES[state.calMonth]} ${state.calYear}`;
     const monthOptionsHtml = effectiveOptions.map((opt) => {
         const isSelected = opt.year === state.calYear && opt.month === state.calMonth;
-        return `<option value="${opt.value}" ${isSelected ? "selected" : ""}>${opt.label}</option>`;
+        return `
+          <button
+            type="button"
+            class="month-dropdown-item ${isSelected ? "active" : ""}"
+            data-month-val="${opt.value}"
+            role="option"
+            aria-selected="${isSelected}"
+          >
+            <span>${opt.label}</span>
+            ${isSelected ? "<span>✓</span>" : ""}
+          </button>
+        `;
     }).join("");
 
     const feedHtml = feedItems.length
@@ -1146,9 +1205,21 @@ function renderCalendarView() {
           <option value="UM academic / holiday" ${state.categoryFilter === "UM academic / holiday" ? "selected" : ""}>UM academic / holiday</option>
           <option value="Community meetup" ${state.categoryFilter === "Community meetup" ? "selected" : ""}>Community meetup</option>
         </select>
-        <select class="select-pill" id="monthSelect" aria-label="Month filter">
-          ${monthOptionsHtml}
-        </select>
+        <div class="month-dropdown-wrap" id="monthDropdownWrap">
+          <button
+            type="button"
+            class="select-pill month-dropdown-btn"
+            id="monthDropdownBtn"
+            aria-haspopup="listbox"
+            aria-expanded="${state.monthMenuOpen}"
+          >
+            <span>${activeMonthLabel}</span>
+            <span style="font-size:0.75rem; opacity:0.8;">▾</span>
+          </button>
+          <div class="month-dropdown-menu ${state.monthMenuOpen ? "open" : ""}" id="monthDropdownMenu" role="listbox">
+            ${monthOptionsHtml}
+          </div>
+        </div>
       </div>
       <button class="clear-link" id="clearFiltersBtn" type="button">Clear filters</button>
     </div>
@@ -2262,15 +2333,33 @@ function bindCalendarEvents() {
         renderCalendarView();
     });
 
-    document.getElementById("monthSelect")?.addEventListener("change", (e) => {
-        const parts = (e.target.value || "").split("-");
-        const parsedYear = parseInt(parts[0], 10);
-        const parsedMonth = parseInt(parts[1], 10) - 1;
-        if (!Number.isNaN(parsedYear) && !Number.isNaN(parsedMonth)) {
-            state.calYear = parsedYear;
-            state.calMonth = parsedMonth;
-            renderCalendarView();
+    const monthBtn = document.getElementById("monthDropdownBtn");
+    const monthMenu = document.getElementById("monthDropdownMenu");
+
+    monthBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.monthMenuOpen = !state.monthMenuOpen;
+        monthMenu?.classList.toggle("open", state.monthMenuOpen);
+        monthBtn.setAttribute("aria-expanded", String(state.monthMenuOpen));
+        if (state.monthMenuOpen) {
+            const activeItem = monthMenu?.querySelector(".month-dropdown-item.active");
+            activeItem?.scrollIntoView({ block: "nearest" });
         }
+    });
+
+    appContent.querySelectorAll("[data-month-val]").forEach((item) => {
+        item.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const parts = (item.dataset.monthVal || "").split("-");
+            const parsedYear = parseInt(parts[0], 10);
+            const parsedMonth = parseInt(parts[1], 10) - 1;
+            if (!Number.isNaN(parsedYear) && !Number.isNaN(parsedMonth)) {
+                state.calYear = parsedYear;
+                state.calMonth = parsedMonth;
+            }
+            state.monthMenuOpen = false;
+            renderCalendarView();
+        });
     });
 
     document.getElementById("calPrevMonthBtn")?.addEventListener("click", () => {
@@ -2401,6 +2490,14 @@ document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInput.focus();
+    }
+});
+
+document.addEventListener("click", (e) => {
+    if (state.monthMenuOpen && !e.target.closest("#monthDropdownWrap")) {
+        state.monthMenuOpen = false;
+        document.getElementById("monthDropdownMenu")?.classList.remove("open");
+        document.getElementById("monthDropdownBtn")?.setAttribute("aria-expanded", "false");
     }
 });
 
