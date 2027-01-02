@@ -224,7 +224,8 @@ public class DevSyncService {
             String mon = dayMonth.group(2).toUpperCase(Locale.ROOT);
             for (Month m : Month.values()) {
                 if (m.name().startsWith(mon)) {
-                    return LocalDate.of(2026, m, Math.min(day, m.maxLength()));
+                    int inferredYear = "DEC".equals(mon) ? 2026 : LocalDate.now().getYear();
+                    return LocalDate.of(inferredYear, m, Math.min(day, m.maxLength()));
                 }
             }
         }

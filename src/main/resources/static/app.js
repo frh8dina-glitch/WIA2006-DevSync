@@ -35,6 +35,41 @@ function loadSavedTheme() {
 
 const savedSession = loadSavedSession();
 
+const REAL_NOW = new Date();
+
+function toLocalIsoDate(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function getEventIsoDate(ev) {
+    return (ev?.date || ev?.isoDate || "").trim();
+}
+
+const TODAY_ISO = toLocalIsoDate(REAL_NOW);
+
+const CALENDAR_MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+];
+
+// Full academic range: October 2026 through March 2028
+const CALENDAR_MONTH_OPTIONS = [];
+for (let y = 2026; y <= 2028; y++) {
+    const startM = y === 2026 ? 9 : 0;   // Oct (9) in 2026
+    const endM = y === 2028 ? 2 : 11;    // Mar (2) in 2028
+    for (let m = startM; m <= endM; m++) {
+        CALENDAR_MONTH_OPTIONS.push({
+            year: y,
+            month: m,
+            value: `${y}-${String(m + 1).padStart(2, "0")}`,
+            label: `${CALENDAR_MONTH_NAMES[m]} ${y}`
+        });
+    }
+}
+
 const state = {
     user: savedSession,
     theme: loadSavedTheme(),
@@ -46,12 +81,14 @@ const state = {
         ? (savedSession.role === "admin" ? "admin" : "calendar")
         : "home",
     selectedEventId: "summit-2026",
-    selectedDate: "2026-12-14",
-    submitDate: "2026-12-14",
-    submitCalYear: 2026,
-    submitCalMonth: 11,
+    selectedDate: TODAY_ISO,
+    submitDate: TODAY_ISO,
+    submitCalYear: REAL_NOW.getFullYear(),
+    submitCalMonth: REAL_NOW.getMonth(),
+    calYear: REAL_NOW.getFullYear(),
+    calMonth: REAL_NOW.getMonth(),
     submitStartTime: "09:00",
-    submitEndTime: "07:00",
+    submitEndTime: "11:00",
     editingSubmissionIndex: null,
     selectedAdminSubmissionIndex: null,
     inspectorOpen: false,
@@ -60,7 +97,7 @@ const state = {
     search: "",
     queueTab: "All",
     studentSubTab: "All",
-    reminders: { "summit-2026": true },
+    reminders: {"summit-2026": true},
     tickets: [
         {
             id: "TKT-101",
@@ -156,7 +193,7 @@ function setSidebarCollapsed(collapsed) {
 function scrollToAnnouncementsSection() {
     const target = document.getElementById("announcementsSection");
     if (!target) return;
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    target.scrollIntoView({behavior: "smooth", block: "start"});
     target.classList.add("scroll-highlight");
     window.setTimeout(() => {
         target.classList.remove("scroll-highlight");
@@ -354,7 +391,7 @@ function mapSubmissionItem(s) {
 }
 
 function buildGoogleCalendarLink(ev) {
-    const cleanDate = ev.date.replaceAll("-", "");
+    const cleanDate = getEventIsoDate(ev).replaceAll("-", "");
     const params = new URLSearchParams({
         action: "TEMPLATE",
         text: ev.title,
@@ -367,17 +404,18 @@ function buildGoogleCalendarLink(ev) {
 
 function getFilteredEvents() {
     return eventsData.filter((ev) => {
+        const evGroup = ev.category || ev.group || "";
         const matchesQuick =
-            state.quickFilter === "All events" || ev.category === state.quickFilter;
+            state.quickFilter === "All events" || evGroup === state.quickFilter;
         const matchesCat =
             state.categoryFilter === "All" || ev.categoryLabel === state.categoryFilter;
         const q = state.search.trim().toLowerCase();
         const matchesSearch =
             !q ||
-            ev.title.toLowerCase().includes(q) ||
-            ev.organizer.toLowerCase().includes(q) ||
-            ev.venue.toLowerCase().includes(q) ||
-            ev.description.toLowerCase().includes(q);
+            (ev.title || "").toLowerCase().includes(q) ||
+            (ev.organizer || "").toLowerCase().includes(q) ||
+            (ev.venue || "").toLowerCase().includes(q) ||
+            (ev.description || "").toLowerCase().includes(q);
 
         if (state.view === "reminders") {
             return Boolean(state.reminders[ev.id]) && matchesSearch;
@@ -440,7 +478,7 @@ function renderNavigation() {
             if (targetView === "announcements") {
                 scrollToAnnouncementsSection();
             } else {
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                window.scrollTo({top: 0, behavior: "smooth"});
             }
         });
     });
@@ -576,7 +614,7 @@ function renderHomeView() {
     }
         </div>
 
-        <form id="universityLoginForm">
+        <form id="universityLoginForm" autocomplete="off">
           ${
         isRegister
             ? `<div class="form-group">
@@ -613,6 +651,7 @@ function renderHomeView() {
                 type="${state.showPassword ? "text" : "password"}"
                 value="${defaultPassword}"
                 placeholder="${isRegister ? "Create a password" : "Enter your password"}"
+                autocomplete="new-password"
                 required
               />
               <button
@@ -726,13 +765,13 @@ function renderHomeView() {
         const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
         const bodyPayload =
             state.authMode === "register"
-                ? { username: email, password, fullName, role: "student" }
-                : { username: email, password, role: state.loginRole };
+                ? {username: email, password, fullName, role: "student"}
+                : {username: email, password, role: state.loginRole};
 
         try {
             const res = await fetch(endpoint, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {"Content-Type": "application/json"},
                 body: JSON.stringify(bodyPayload)
             });
 
@@ -849,7 +888,7 @@ function renderHelpdeskView() {
           </div>
           <div class="faq-item">
             <div class="faq-q">New submissions or published events reset</div>
-            <div class="feed-sub">In-memory Spring Boot storage resets when the backend restarts until a database is connected.</div>
+            <div class="feed-sub">Local H2 file persistence saves your events across restarts inside the <code>./data</code> folder.</div>
           </div>
         </div>
 
@@ -884,83 +923,183 @@ function renderHelpdeskView() {
     });
 }
 
+function ensureCalendarStylesInjected() {
+    if (document.getElementById("devsync-dynamic-cal-styles")) return;
+    const styleEl = document.createElement("style");
+    styleEl.id = "devsync-dynamic-cal-styles";
+    styleEl.textContent = `
+      .cal-card { padding: 1.35rem 1.5rem 1.5rem; }
+      .cal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.9rem; }
+      .cal-month-title { font-size: 1.45rem; font-weight: 800; margin: 0 0 0.35rem 0; letter-spacing: -0.02em; }
+      .cal-legend { display: flex; align-items: center; gap: 1rem; font-size: 0.82rem; color: var(--text-muted, #64748b); }
+      .cal-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+      .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+      .legend-dot.blue { background: #2563eb; }
+      .legend-dot.amber { background: #f59e0b; }
+      .cal-nav-btns { display: flex; align-items: center; gap: 0.35rem; }
+      .cal-nav-btn { appearance: none; border: 1px solid var(--border, #e2e8f0); background: var(--surface-alt, #f1f5f9); color: var(--text, #0f172a); font-size: 0.82rem; font-weight: 600; padding: 0.38rem 0.72rem; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; }
+      .cal-nav-btn:hover { background: #e2e8f0; }
+      .cal-grid { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important; border-top: 1px solid var(--border, #e2e8f0); border-left: 1px solid var(--border, #e2e8f0); }
+      .cal-cell { min-height: 92px; padding: 0.5rem 0.55rem; border-right: 1px solid var(--border, #e2e8f0); border-bottom: 1px solid var(--border, #e2e8f0); background: var(--surface, #ffffff); display: flex; flex-direction: column; align-items: flex-start; gap: 0.28rem; cursor: pointer; transition: background 0.12s ease; }
+      .cal-cell:hover:not(.muted) { background: rgba(37, 99, 235, 0.05); }
+      .cal-cell.muted { background: rgba(241, 245, 249, 0.55); cursor: default; }
+      .cal-cell.muted .cal-day-num { color: #94a3b8; font-weight: 600; }
+      .cal-cell.today { background: rgba(37, 99, 235, 0.08); box-shadow: inset 0 0 0 1.5px #3b82f6; }
+      .cal-day-num { font-size: 0.85rem; font-weight: 700; line-height: 1; margin-bottom: 0.15rem; }
+      .cal-day-num.today-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 0.8rem; }
+      .cal-pill { width: 100%; font-size: 0.72rem; font-weight: 600; padding: 0.22rem 0.45rem; border-radius: 6px; background: #dbeafe; color: #1d4ed8; border-left: 2.5px solid #2563eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+      .cal-pill.amber { background: #fef3c7; color: #b45309; border-left-color: #f59e0b; }
+      .cal-pill.denied { background: #fee2e2; color: #dc2626; border-left-color: #dc2626; text-decoration: line-through; }
+      .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: #2563eb; align-self: center; }
+      .cal-dot.amber { background: #f59e0b; }
+      body.dark-mode .cal-cell { background: rgba(15, 23, 42, 0.65); border-color: rgba(148, 163, 184, 0.18); }
+      body.dark-mode .cal-cell.muted { background: rgba(15, 23, 42, 0.35); }
+      body.dark-mode .cal-cell.today { background: rgba(59, 130, 246, 0.16); }
+      body.dark-mode .cal-grid { border-color: rgba(148, 163, 184, 0.18); }
+      body.dark-mode .cal-nav-btn { background: rgba(30, 41, 59, 0.9); color: #e2e8f0; border-color: rgba(148, 163, 184, 0.25); }
+      body.dark-mode .cal-nav-btn:hover { background: rgba(51, 65, 85, 0.95); }
+    `;
+    document.head.appendChild(styleEl);
+}
+
 function renderCalendarGridHTML() {
+    ensureCalendarStylesInjected();
+    const nowFallback = new Date();
+    const year = (typeof state.calYear === "number" && !Number.isNaN(state.calYear))
+        ? state.calYear
+        : (state.calYear = nowFallback.getFullYear());
+    const month = (typeof state.calMonth === "number" && !Number.isNaN(state.calMonth))
+        ? state.calMonth
+        : (state.calMonth = nowFallback.getMonth());
+    const monthTitle = `${CALENDAR_MONTH_NAMES[month]} ${year}`;
+
+    // Monday-first weekday offset (0 = Mon ... 6 = Sun)
+    const firstDayJs = new Date(year, month, 1).getDay();
+    const leadingEmpty = (firstDayJs + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const filteredEvents = getFilteredEvents();
     const cells = [];
-    for (let i = 0; i < 2; i++) {
-        cells.push({ day: 29 + i, dateStr: null, outside: true });
-    }
-    for (let d = 1; d <= 31; d++) {
-        const dd = String(d).padStart(2, "0");
-        cells.push({ day: d, dateStr: `2026-12-${dd}`, outside: false });
-    }
-    for (let n = 1; n <= 3; n++) {
-        cells.push({ day: n, dateStr: null, outside: true });
+
+    // 1. Leading muted days from previous month
+    for (let i = leadingEmpty - 1; i >= 0; i--) {
+        const prevDay = daysInPrevMonth - i;
+        cells.push(`<div class="cal-cell muted"><span class="cal-day-num">${prevDay}</span></div>`);
     }
 
-    const dayCellsHtml = cells
-        .map((c) => {
-            if (c.outside) {
-                return `<div class="cal-day outside"><span class="cal-day-num">${c.day}</span></div>`;
-            }
-            const dayEvents = eventsData.filter((e) => e.date === c.dateStr);
-            const isSelected = state.selectedDate === c.dateStr;
-            const chips = dayEvents
-                .map((e) => {
-                    const matchedSub = getSubmissionMatchForEvent(e.title);
-                    const isDenied = matchedSub?.status === "Denied";
-                    return `<span class="cal-chip ${e.category === "UM academic" ? "academic" : "event"}">${isDenied ? `[DENIED] ${e.title}` : e.title}</span>`;
-                })
-                .join("");
-            const dots = dayEvents
-                .map(
-                    (e) =>
-                        `<span class="mini-dot ${e.category === "UM academic" ? "academic" : "event"}"></span>`
-                )
-                .join("");
+    // 2. Active days of the selected month
+    for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const isToday = iso === TODAY_ISO;
+        const isSelected = iso === state.selectedDate;
+        const dayEvents = filteredEvents.filter((ev) => getEventIsoDate(ev) === iso);
 
-            return `
-        <div class="cal-day ${isSelected ? "selected" : ""}" data-date="${c.dateStr}">
-          <span class="cal-day-num">${c.day}</span>
-          ${chips}
-          ${dots ? `<div class="cal-dot-row">${dots}</div>` : ""}
-        </div>
-      `;
-        })
-        .join("");
+        const pillsHtml = dayEvents
+            .map((ev) => {
+                const matchedSub = getSubmissionMatchForEvent(ev.title);
+                const isDenied = matchedSub?.status === "Denied";
+                const evGroup = ev.category || ev.group || "";
+                const isAcademic = evGroup === "UM academic" || ev.feedType === "academic";
+                const pillClass = isDenied
+                    ? "cal-pill denied"
+                    : isAcademic
+                        ? "cal-pill amber"
+                        : "cal-pill";
+                return `
+                  <div class="${pillClass}" data-open-event="${ev.id}" title="${ev.title}">
+                    ${isDenied ? `[DENIED] ${ev.title}` : ev.title}
+                  </div>
+                  <span class="cal-dot ${isAcademic ? "amber" : ""}"></span>
+                `;
+            })
+            .join("");
+
+        cells.push(`
+          <div class="cal-cell ${isToday || isSelected ? "today" : ""}" data-cal-date="${iso}">
+            <span class="cal-day-num ${isToday ? "today-badge" : ""}">${day}</span>
+            ${pillsHtml}
+          </div>
+        `);
+    }
+
+    // 3. Trailing muted days from next month to complete the 7-column row
+    const remainder = cells.length % 7;
+    if (remainder !== 0) {
+        const trailing = 7 - remainder;
+        for (let nextDay = 1; nextDay <= trailing; nextDay++) {
+            cells.push(`<div class="cal-cell muted"><span class="cal-day-num">${nextDay}</span></div>`);
+        }
+    }
 
     return `
-    <div class="card">
-      <div class="cal-header">
-        <div>
-          <h2 class="cal-month-title">December 2026</h2>
-          <div class="cal-legend">
-            <span><i class="legend-dot event"></i>FCSIT event</span>
-            <span><i class="legend-dot holiday"></i>UM academic / holiday</span>
+      <div class="card cal-card">
+        <div class="cal-header">
+          <div>
+            <h2 class="cal-month-title">${monthTitle}</h2>
+            <div class="cal-legend">
+              <span><i class="legend-dot blue"></i> FCSIT event</span>
+              <span><i class="legend-dot amber"></i> UM academic / holiday</span>
+            </div>
+          </div>
+          <div class="cal-nav-btns">
+            <button class="cal-nav-btn" id="calPrevMonthBtn" type="button" aria-label="Previous month">‹</button>
+            <button class="cal-nav-btn" id="calTodayBtn" type="button">Today</button>
+            <button class="cal-nav-btn" id="calNextMonthBtn" type="button" aria-label="Next month">›</button>
           </div>
         </div>
-        <div class="cal-nav-group">
-          <button class="icon-btn" type="button" aria-label="Previous month">‹</button>
-          <button class="icon-btn" type="button" id="todayBtn">Today</button>
-          <button class="icon-btn" type="button" aria-label="Next month">›</button>
+
+        <div class="cal-weekdays mono">
+          <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+        </div>
+
+        <div class="cal-grid">
+          ${cells.join("")}
         </div>
       </div>
-      <div class="cal-weekdays mono">
-        <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
-      </div>
-      <div class="cal-days">${dayCellsHtml}</div>
-    </div>
-  `;
+    `;
 }
 
 function renderCalendarView() {
     if (!eventsData.length) return;
+    if (typeof state.calYear !== "number" || Number.isNaN(state.calYear)) state.calYear = new Date().getFullYear();
+    if (typeof state.calMonth !== "number" || Number.isNaN(state.calMonth)) state.calMonth = new Date().getMonth();
     const isStudent = state.user?.role === "student";
-    const feedItems = getFilteredEvents();
+    const currentYmPrefix = `${state.calYear}-${String(state.calMonth + 1).padStart(2, "0")}`;
+
+    // Filter feed announcements to match active filters + currently viewed month (falls back to all filtered if month has 0)
+    const allFiltered = getFilteredEvents();
+    const monthFiltered = allFiltered.filter((e) => getEventIsoDate(e).startsWith(currentYmPrefix));
+    const feedItems = monthFiltered.length ? monthFiltered : allFiltered;
 
     const featured =
-        eventsData.find((e) => e.id === state.selectedEventId) || eventsData[0];
+        monthFiltered.find((e) => e.id === state.selectedEventId) ||
+        monthFiltered[0] ||
+        eventsData.find((e) => e.id === state.selectedEventId) ||
+        eventsData[0];
     const featuredSub = getSubmissionMatchForEvent(featured.title);
     const featuredDenied = featuredSub?.status === "Denied";
+
+    // Ensure the dropdown always includes the currently viewed year/month even if the user arrows past 2028 or before Oct 2026
+    const hasCurrentInOptions = CALENDAR_MONTH_OPTIONS.some(
+        (opt) => opt.year === state.calYear && opt.month === state.calMonth
+    );
+    const effectiveOptions = hasCurrentInOptions
+        ? CALENDAR_MONTH_OPTIONS
+        : [
+            {
+                year: state.calYear,
+                month: state.calMonth,
+                value: currentYmPrefix,
+                label: `${CALENDAR_MONTH_NAMES[state.calMonth]} ${state.calYear}`
+            },
+            ...CALENDAR_MONTH_OPTIONS
+        ];
+
+    const monthOptionsHtml = effectiveOptions.map((opt) => {
+        const isSelected = opt.year === state.calYear && opt.month === state.calMonth;
+        return `<option value="${opt.value}" ${isSelected ? "selected" : ""}>${opt.label}</option>`;
+    }).join("");
 
     const feedHtml = feedItems.length
         ? feedItems
@@ -1007,8 +1146,8 @@ function renderCalendarView() {
           <option value="UM academic / holiday" ${state.categoryFilter === "UM academic / holiday" ? "selected" : ""}>UM academic / holiday</option>
           <option value="Community meetup" ${state.categoryFilter === "Community meetup" ? "selected" : ""}>Community meetup</option>
         </select>
-        <select class="select-pill" aria-label="Month filter">
-          <option>December 2026 ▾</option>
+        <select class="select-pill" id="monthSelect" aria-label="Month filter">
+          ${monthOptionsHtml}
         </select>
       </div>
       <button class="clear-link" id="clearFiltersBtn" type="button">Clear filters</button>
@@ -1021,7 +1160,7 @@ function renderCalendarView() {
           <div>
             <span class="event-kicker mono" style="margin-bottom:0.2rem;">ANNOUNCEMENTS</span>
             <h2 class="feed-title">The campus feed</h2>
-            <p class="feed-sub">Updates worth a moment.</p>
+            <p class="feed-sub">${monthFiltered.length ? `${CALENDAR_MONTH_NAMES[state.calMonth]} ${state.calYear} updates.` : "Showing upcoming & recent campus updates."}</p>
           </div>
           <span class="live-badge mono">LIVE</span>
         </div>
@@ -1040,7 +1179,7 @@ function renderCalendarView() {
       <button class="btn-primary" data-open-event="${featured.id}" type="button">View event →</button>
     </div>
 
-    <p class="footnote mono">All times MYT (UTC+8) · Illustrative events and academic dates; verify against the official UM calendar.</p>
+    <p class="footnote mono">All times MYT (UTC+8) · Synced to current date (${TODAY_ISO}) · Verify academic dates against the official UM calendar.</p>
   `;
 
     bindCalendarEvents();
@@ -1085,8 +1224,9 @@ function renderEventDetailsView() {
     const matchedSub = getSubmissionMatchForEvent(ev.title);
     const isDenied = matchedSub?.status === "Denied";
     const allowGoogleCal = canAddEventToGoogleCalendar(ev);
+    const eventYear = getEventIsoDate(ev).slice(0, 4) || String(REAL_NOW.getFullYear());
 
-    const agendaHtml = ev.agenda
+    const agendaHtml = (ev.agenda || [])
         .map(
             (row) => `
       <div class="agenda-row">
@@ -1105,7 +1245,7 @@ function renderEventDetailsView() {
 
     <div class="hero-banner">
       <div>
-        <span class="brand-meta mono" style="margin:0;">DEVSYNC / 2026</span>
+        <span class="brand-meta mono" style="margin:0;">DEVSYNC / ${eventYear}</span>
         <h2>${isDenied ? "DENIED BY ADMIN" : ev.bannerTitle}</h2>
         <p>${isDenied ? (matchedSub.adminNote || "Not approved for campus event schedule.") : ev.bannerSub}</p>
       </div>
@@ -1233,10 +1373,6 @@ function buildTimeSlots() {
 }
 
 function renderMiniCalendarHTML(selectedIso, year, monthIndex) {
-    const monthNames = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ];
     const firstDayOfMonth = new Date(Date.UTC(year, monthIndex, 1));
     const leadingBlanks = (firstDayOfMonth.getUTCDay() + 6) % 7;
     const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -1260,7 +1396,7 @@ function renderMiniCalendarHTML(selectedIso, year, monthIndex) {
     <div class="mini-cal-box">
       <div class="mini-cal-header">
         <button type="button" class="icon-btn" id="miniCalPrevBtn" aria-label="Previous month">‹</button>
-        <span>${monthNames[monthIndex]} ${year}</span>
+        <span>${CALENDAR_MONTH_NAMES[monthIndex]} ${year}</span>
         <button type="button" class="icon-btn" id="miniCalNextBtn" aria-label="Next month">›</button>
       </div>
       <div class="mini-cal-weekdays mono">
@@ -1342,7 +1478,7 @@ async function deleteStudentSubmission(idx, returnView = "submit") {
     if (!target) return;
 
     try {
-        await fetch(`/api/submissions/${idx}`, { method: "DELETE" });
+        await fetch(`/api/submissions/${idx}`, {method: "DELETE"});
     } catch {
         // Fallback to local state removal if endpoint isn't present
     }
@@ -1464,7 +1600,7 @@ function renderStudentSubmissionsPageView() {
     appContent.querySelectorAll("[data-student-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
             loadSubmissionIntoEditForm(Number(btn.dataset.studentEdit));
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({top: 0, behavior: "smooth"});
         });
     });
 
@@ -1514,6 +1650,7 @@ function renderStudentSubmitView() {
             <label for="subCat">Category *</label>
             <select id="subCat" class="form-control">
               <option>Talks &amp; workshops</option>
+              <option>Community meetup</option>
               <option>Competition</option>
               <option>Announcement</option>
             </select>
@@ -1606,7 +1743,7 @@ function renderStudentSubmitView() {
     appContent.querySelectorAll("[data-student-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
             loadSubmissionIntoEditForm(Number(btn.dataset.studentEdit));
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({top: 0, behavior: "smooth"});
         });
     });
 
@@ -1656,7 +1793,7 @@ function renderStudentSubmitView() {
             try {
                 const patchRes = await fetch(`/api/submissions/${idx}`, {
                     method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
+                    headers: {"Content-Type": "application/json"},
                     body: JSON.stringify(updatedItem)
                 });
                 if (patchRes.ok) {
@@ -1685,7 +1822,7 @@ function renderStudentSubmitView() {
 
         const res = await fetch("/api/submissions", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {"Content-Type": "application/json"},
             body: JSON.stringify(payload)
         });
         const created = await res.json();
@@ -1725,7 +1862,7 @@ async function applyAdminStatusChange(idx, nextStatus, noteText) {
     try {
         const res = await fetch(`/api/submissions/${idx}/status`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: {"Content-Type": "application/json"},
             body: JSON.stringify(payload)
         });
         if (res.ok) {
@@ -1995,7 +2132,7 @@ function renderAdminView() {
             state.selectedAdminSubmissionIndex = Number(btn.dataset.openInspector);
             state.inspectorOpen = true;
             renderAdminView();
-            document.getElementById("adminInspectorCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            document.getElementById("adminInspectorCard")?.scrollIntoView({behavior: "smooth", block: "nearest"});
         });
     });
 
@@ -2090,6 +2227,7 @@ function openEventDetails(eventId) {
 
 function bindCalendarEvents() {
     document.getElementById("goSubmitBtn")?.addEventListener("click", () => {
+        state.editingSubmissionIndex = null;
         state.view = "submit";
         render();
     });
@@ -2124,22 +2262,60 @@ function bindCalendarEvents() {
         renderCalendarView();
     });
 
-    document.getElementById("todayBtn")?.addEventListener("click", () => {
-        state.selectedDate = "2026-12-14";
+    document.getElementById("monthSelect")?.addEventListener("change", (e) => {
+        const parts = (e.target.value || "").split("-");
+        const parsedYear = parseInt(parts[0], 10);
+        const parsedMonth = parseInt(parts[1], 10) - 1;
+        if (!Number.isNaN(parsedYear) && !Number.isNaN(parsedMonth)) {
+            state.calYear = parsedYear;
+            state.calMonth = parsedMonth;
+            renderCalendarView();
+        }
+    });
+
+    document.getElementById("calPrevMonthBtn")?.addEventListener("click", () => {
+        if (state.calMonth === 0) {
+            state.calMonth = 11;
+            state.calYear -= 1;
+        } else {
+            state.calMonth -= 1;
+        }
         renderCalendarView();
     });
 
-    appContent.querySelectorAll(".cal-day[data-date]").forEach((cell) => {
-        cell.addEventListener("click", () => {
-            state.selectedDate = cell.dataset.date;
-            const match = eventsData.find((ev) => ev.date === cell.dataset.date);
+    document.getElementById("calNextMonthBtn")?.addEventListener("click", () => {
+        if (state.calMonth === 11) {
+            state.calMonth = 0;
+            state.calYear += 1;
+        } else {
+            state.calMonth += 1;
+        }
+        renderCalendarView();
+    });
+
+    document.getElementById("calTodayBtn")?.addEventListener("click", () => {
+        const now = new Date();
+        state.calYear = now.getFullYear();
+        state.calMonth = now.getMonth();
+        state.selectedDate = toLocalIsoDate(now);
+        renderCalendarView();
+    });
+
+    appContent.querySelectorAll("[data-cal-date]").forEach((cell) => {
+        cell.addEventListener("click", (e) => {
+            if (e.target.closest("[data-open-event]")) return;
+            state.selectedDate = cell.dataset.calDate;
+            const match = eventsData.find((ev) => getEventIsoDate(ev) === cell.dataset.calDate);
             if (match) state.selectedEventId = match.id;
             renderCalendarView();
         });
     });
 
     appContent.querySelectorAll("[data-open-event]").forEach((el) => {
-        el.addEventListener("click", () => openEventDetails(el.dataset.openEvent));
+        el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openEventDetails(el.dataset.openEvent);
+        });
     });
 }
 

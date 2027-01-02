@@ -35,19 +35,18 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // 1. Default demo accounts (keeps the pre-filled login boxes working for lecturers)
+        // 1. Default demo accounts
         seedAccount("admin.fcsit@um.edu.my", "DevSync2026!", "FCSIT Event Admin", "admin");
         seedAccount("24001234@siswa.um.edu.my", "DevSync2026!", "FCSIT Student", "student");
 
         // 2. 5 Group Member Accounts (role = "both" works on BOTH Student & Admin tabs)
-        // TODO: Replace member2–member5 emails, passwords (if desired), and names below!
         seedAccount("24001616@siswa.um.edu.my", "N*Col67n", "Arinah", "both");
         seedAccount("24001391@siswa.um.edu.my", "abc123", "Hasna", "both");
         seedAccount("24001507@siswa.um.edu.my", "abc123", "Ezryn", "both");
         seedAccount("24001443@siswa.um.edu.my", "abc123", "Farah", "both");
         seedAccount("25062116@siswa.um.edu.my", "abc123", "Dinda", "both");
 
-        // 3. Seed default campus events
+        // 3. Seed initial December 2026 campus events if database is brand new
         if (eventRepo.count() == 0) {
             eventRepo.saveAll(List.of(
                     new CampusEvent(
@@ -156,7 +155,58 @@ public class DataSeeder implements CommandLineRunner {
             ));
         }
 
-        // 4. Seed initial submissions
+        // 4. Ensure January 2027 campus events exist even on pre-seeded databases
+        if (!eventRepo.existsById("new-year-2027")) {
+            eventRepo.saveAll(List.of(
+                    new CampusEvent(
+                            "new-year-2027", "New Year's Day",
+                            "Public holiday notice on the calendar.",
+                            "Public Holiday.",
+                            "University holiday marker for January 2027.",
+                            "UM academic", "academic", "HOLIDAY · 01 JAN",
+                            "2027-01-01", "FRI · 01 JAN", "01", "JAN",
+                            "Friday, 1 January 2027", "All Day",
+                            "Universiti Malaya", "Kuala Lumpur",
+                            "UM Academic Calendar", "Holiday reference",
+                            "UM academic / holiday",
+                            "Marked as New Year's Day public holiday across Universiti Malaya.",
+                            List.of(new AgendaItem("ALL DAY", "Public holiday observance"))
+                    ),
+                    new CampusEvent(
+                            "ai-showcase-jan2027", "FCSIT AI Project Showcase",
+                            "Demo day for undergraduate AI & software prototypes.",
+                            "Demo. Iterate. Ship.",
+                            "New-year project showcase across FCSIT.",
+                            "FCSIT events", "society", "SOCIETY · 08 JAN",
+                            "2027-01-08", "FRI · 08 JAN", "08", "JAN",
+                            "Friday, 8 January 2027", "10:00–15:00 MYT (UTC+8)",
+                            "Dewan Kuliah 2, FCSIT", "Universiti Malaya, Kuala Lumpur",
+                            "AI Student Society", "FCSIT showcase event",
+                            "Talks & workshops",
+                            "Explore student-built web, mobile, and AI prototypes ahead of final-week evaluations.",
+                            List.of(
+                                    new AgendaItem("10:00", "Booth setup & live walkthroughs"),
+                                    new AgendaItem("14:00", "Peer feedback & closing remarks")
+                            )
+                    ),
+                    new CampusEvent(
+                            "final-exam-prep-jan2027", "Final Assessment Window",
+                            "Semester 1 final examination & project submission period.",
+                            "UM Final Assessments.",
+                            "Official academic assessment window.",
+                            "UM academic", "academic", "ACADEMIC · 18 JAN",
+                            "2027-01-18", "MON · 18 JAN", "18", "JAN",
+                            "Monday, 18 January 2027", "All Day · UM Academic Calendar",
+                            "FCSIT & Exam Halls", "Universiti Malaya, Kuala Lumpur",
+                            "UM Academic Calendar", "Official academic schedule",
+                            "UM academic / holiday",
+                            "Check Maya Portal for exact venue assignments and paper schedules.",
+                            List.of(new AgendaItem("09:00", "Morning & afternoon assessment blocks"))
+                    )
+            ));
+        }
+
+        // 5. Seed initial submissions
         if (submissionRepo.count() == 0) {
             long now = System.currentTimeMillis();
 
